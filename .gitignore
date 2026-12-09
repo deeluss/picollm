@@ -1,0 +1,18 @@
+# generated training data (recreate with data.py) -- keep only the tokenizer
+data/*
+!data/merges.json
+data_test/
+# build output
+out/
+out10k/
+ce/obj/
+ce/bin/
+host/*.exe
+host/*.obj
+__pycache__/
+# checkpoints: keep only the final model and its log
+ckpt/*
+!ckpt/pico.pt
+!ckpt/train.log
+# third-party binary: download from CE-Programming/libraries
+release/clibs.8xg
