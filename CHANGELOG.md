@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.2
+
+* **No more flashing.** Screens are drawn on a hidden second screen and appear all at once when
+  they are finished, instead of being cleared and redrawn in front of you on every key press.
+  While picoLLM is thinking it still writes straight to the display (that hidden screen holds the
+  model's attention cache then).
+
+Update: send `PICOLLM.8xp`, `PICOLLM0.8xv` and `PICOLLM1.8xv` again (or the whole zip).
+
 ## v2.1
 
 **Fixes `ERR:MEMORY`.** v2.0 still needed about 116 KB of RAM: besides its 103 KB, LibLoad copies

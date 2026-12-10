@@ -35,6 +35,9 @@
 #define gfx_SetClipRegion pg_SetClipRegion
 #define gfx_ShiftUp pg_ShiftUp
 #define gfx_ascii_font pg_ascii_font
+#define gfx_SetDraw pg_SetDraw
+#define gfx_Flip pg_Flip
+#define gfx_SyncHidden pg_SyncHidden
 
 #ifdef PICO_HOST
 extern uint16_t gfx_palette[256];
@@ -50,7 +53,13 @@ extern uint8_t *gfx_vram;
 
 extern const uint8_t gfx_ascii_font[96 * 8];   /* glyphs for 0x20..0x7F */
 
-void gfx_Begin(void);
+void gfx_Begin(void);   /* also selects drawing to the hidden screen */
+
+/* Double buffering: the second half of VRAM is a hidden screen (it also holds the
+ * model's attention cache while it generates, so only draw hidden when idle). */
+void gfx_SetDraw(int hidden);   /* 1: draw to the hidden screen, 0: straight to the display */
+void gfx_Flip(void);            /* show the hidden screen (if it changed) */
+void gfx_SyncHidden(void);      /* copy the display into the hidden screen */
 void gfx_End(void);
 void gfx_SetColor(uint8_t c);
 void gfx_SetTextFGColor(uint8_t c);

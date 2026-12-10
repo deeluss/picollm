@@ -273,6 +273,7 @@ int ui_soft_handle(uint8_t k) {
 
 uint8_t ui_wait_key(void) {
     uint8_t k;
+    gfx_Flip();   /* everything drawn since the last key appears at once */
     while (!(k = os_GetCSC()))
         ;
     return k;

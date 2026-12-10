@@ -23,6 +23,8 @@ uint8_t *gfx_vram = host_vram;
 static uint8_t color, tfg, tbg, ttp, scx = 1, scy = 1;
 static int tx, ty, cx0, cy0, cx1 = W, cy1 = H;
 static const uint8_t *font;
+static uint8_t *buf;    /* where drawing goes: the screen, or the hidden second half of VRAM */
+static uint8_t dirty;   /* the hidden screen changed since the last flip */
 
 const uint8_t gfx_ascii_font[96 * 8] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  /* ' ' */
@@ -142,6 +144,7 @@ static void swap_timing(void) {
 
 void gfx_Begin(void) {
     memset(gfx_vram, 0, W * H * 2);
+    buf = gfx_vram + W * H;   /* draw hidden, show at each key wait */
 #ifndef PICO_HOST
     LCD_BASE = 0xD40000;
     LCD_CTRL = 0x013927;   /* watermark | int front | power | BGR | 8 bpp | TFT | enable */
@@ -158,6 +161,15 @@ void gfx_End(void) {
 #endif
 }
 
+void gfx_SetDraw(int hidden) { buf = hidden ? gfx_vram + W * H : gfx_vram; }
+
+void gfx_Flip(void) {
+    if (buf != gfx_vram && dirty) memcpy(gfx_vram, buf, W * H);
+    dirty = 0;
+}
+
+void gfx_SyncHidden(void) { memcpy(gfx_vram + W * H, gfx_vram, W * H); }
+
 void gfx_SetColor(uint8_t c) { color = c; }
 void gfx_SetTextFGColor(uint8_t c) { tfg = c; }
 void gfx_SetTextBGColor(uint8_t c) { tbg = c; }
@@ -171,7 +183,8 @@ static void span(int x, int y, int len, uint8_t c) {
     if (y < 0 || y >= H) return;
     if (x < 0) { len += x; x = 0; }
     if (x + len > W) len = W - x;
-    if (len > 0) memset(gfx_vram + y * W + x, c, (size_t)len);
+    if (len > 0) memset(buf + y * W + x, c, (size_t)len);
+    dirty = 1;
 }
 
 void gfx_PrintChar(char ch) {
@@ -194,7 +207,10 @@ void gfx_PrintStringXY(const char *s, int x, int y) {
     while (*s) gfx_PrintChar(*s++);
 }
 
-void gfx_FillScreen(uint8_t c) { memset(gfx_vram, c, W * H); }
+void gfx_FillScreen(uint8_t c) {
+    memset(buf, c, W * H);
+    dirty = 1;
+}
 
 void gfx_FillRectangle_NoClip(int x, int y, int w, int h) {
     while (h-- > 0) span(x, y++, w, color);
@@ -216,7 +232,8 @@ void gfx_Rectangle_NoClip(int x, int y, int w, int h) {
 void gfx_SetPixel(int x, int y) { span(x, y, 1, color); }
 
 static void clip_pixel(int x, int y) {
-    if (x >= cx0 && x < cx1 && y >= cy0 && y < cy1) gfx_vram[y * W + x] = color;
+    if (x >= cx0 && x < cx1 && y >= cy0 && y < cy1) buf[y * W + x] = color;
+    dirty = 1;
 }
 
 void gfx_Line(int x0, int y0, int x1, int y1) {
@@ -258,7 +275,7 @@ void gfx_FillTriangle(int x0, int y0, int x1, int y1, int x2, int y2) {
         for (x = lx; x <= hx; x++) {
             int a = edge(x1, y1, x2, y2, x, y), b = edge(x2, y2, x0, y0, x, y), c = edge(x0, y0, x1, y1, x, y);
             if (area < 0) { a = -a; b = -b; c = -c; }
-            if (a >= 0 && b >= 0 && c >= 0) gfx_vram[y * W + x] = color;
+            if (a >= 0 && b >= 0 && c >= 0) buf[y * W + x] = color;
         }
 }
 
@@ -291,5 +308,5 @@ void gfx_SetClipRegion(int xmin, int ymin, int xmax, int ymax) {
 void gfx_ShiftUp(int n) {
     int y;
     for (y = cy0; y + n < cy1; y++)
-        memcpy(gfx_vram + y * W + cx0, gfx_vram + (y + n) * W + cx0, (size_t)(cx1 - cx0));
+        memcpy(buf + y * W + cx0, buf + (y + n) * W + cx0, (size_t)(cx1 - cx0));
 }

@@ -604,6 +604,9 @@ static int solve_screen(int topic) {
     ck_code = CK_SKIP;
     ck_how[0] = 0;
     t_start = t_gen = t_last = clock();
+    /* the attention cache needs the hidden screen: stream straight to the display */
+    gfx_Flip();
+    gfx_SetDraw(0);
     pico_generate((uint8_t)topic, solve_text, on_event);
     if (cursor_on) cursor(0);
     draw_stats();
@@ -621,6 +624,8 @@ static int solve_screen(int topic) {
         draw_answer_box();
         can_graph = graph_available(topic, solve_text, ans);
     }
+    gfx_SyncHidden();   /* back to drawing hidden, starting from what is on screen */
+    gfx_SetDraw(1);
     answer_buttons(can_graph);
     ui_focus_first();
     for (;;) {
