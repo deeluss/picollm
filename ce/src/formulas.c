@@ -1,8 +1,8 @@
 /* Formula sheet: five subjects, two pages each, seven formulas a page.
  * Each row is a small name with the formula under it in bold. */
-#include <graphx.h>
 #include <string.h>
 
+#include "gfx.h"
 #include "formulas.h"
 #include "keys.h"
 #include "texts.h"

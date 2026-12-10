@@ -1,5 +1,21 @@
 # Changelog
 
+## v2.1
+
+**Fixes `ERR:MEMORY`.** v2.0 still needed about 116 KB of RAM: besides its 103 KB, LibLoad copies
+the graphx and fileioc libraries (about 13 KB) into RAM next to the program. picoLLM now draws
+the screen with its own 8-bit routines (`ce/src/gfx.c`; the same pixels as graphx, checked screen
+by screen in the simulator) and uses the OS directly for its files, so it loads **no libraries**.
+
+* needs about **108 KB of free RAM** (app 106 KB)
+* the CE C libraries (`clibs.8xg`) are **no longer needed**
+* answer check: z-score "below" values computed from the rounded z are accepted
+
+Update: send `PICOLLM.8xp`, `PICOLLM0.8xv`, `PICOLLM1.8xv` and `PICOT.8xv` again (or the whole zip).
+
+Requirements: about 108 KB of free RAM (see [ERR:MEMORY](docs/INSTALL.md#if-it-says-errmemory)),
+about 660 KB of Archive, and arTIfiCE on OS 5.5 or newer.
+
 ## v2.0
 
 **Install:** [beginner guide](docs/INSTALL.md) ·
@@ -42,8 +58,7 @@ Send all 14 files again; the new `PICOT.8xv` is required.
 
 ### Smaller app
 
-The app is **103 KB** (v2 with all features was 121 KB at first, and v1 was 88 KB) so it fits in the
-RAM of a typical calculator:
+The app is 103 KB (the first v2 build was 121 KB):
 
 * longer text (formulas, help, answer-check rules, topic names) moved into the archived `PICOT`
   AppVar, which takes no RAM
@@ -54,12 +69,6 @@ RAM of a typical calculator:
 All PC tests give the same results as before these changes: the C calculator still matches Python
 on 69,426 expressions, the grapher output is byte-identical on its test problems, and the
 classifier still matches Python on 1,620 inputs.
-
-### Requirements
-
-* about **105 KB of free RAM** while picoLLM runs (see [ERR:MEMORY](docs/INSTALL.md#if-it-says-errmemory))
-* about 660 KB of Archive
-* CE C libraries v15+ and, on OS 5.5 or newer, arTIfiCE
 
 ## v1.0
 

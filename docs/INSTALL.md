@@ -10,9 +10,8 @@ calculator, and the USB cable that came with it (the charging cable).
 | 1 | **TI-84 Plus CE** or **TI-84 Plus CE Python** | picoLLM runs on it | – | – |
 | 2 | **TI Connect CE** | sends files from the computer to the calculator | [education.ti.com](https://education.ti.com/en/products/computer-software/ti-connect-ce-sw) | free |
 | 3 | **picoLLM** (one zip with all 14 files) | the app and the model | [⬇ picollm-calculator.zip](https://github.com/deeluss/picollm/releases/latest/download/picollm-calculator.zip) | free |
-| 4 | **CE C libraries** (`clibs.8xg`) | graphics and file code picoLLM uses | [⬇ clibs.8xg](https://github.com/CE-Programming/libraries/releases/latest/download/clibs.8xg) | free |
-| 5 | **arTIfiCE** (only on OS 5.5 or newer) | TI blocks C programs on newer OS versions; this turns them back on | [arTIfiCE page](https://yvantt.github.io/arTIfiCE/) · [downloads](https://github.com/YvanTT/arTIfiCE/releases) | free |
-| 6 | *Optional:* **Cesium** | a nicer program launcher | [⬇ cesium.zip](https://github.com/mateoconlechuga/cesium/releases/latest/download/cesium.zip) | free |
+| 4 | **arTIfiCE** (only on OS 5.5 or newer) | TI blocks C programs on newer OS versions; this turns them back on | [arTIfiCE page](https://yvantt.github.io/arTIfiCE/) · [downloads](https://github.com/YvanTT/arTIfiCE/releases) | free |
+| 5 | *Optional:* **Cesium** | a nicer program launcher | [⬇ cesium.zip](https://github.com/mateoconlechuga/cesium/releases/latest/download/cesium.zip) | free |
 
 ## 1. Check your calculator's OS version
 
@@ -32,19 +31,20 @@ You get these 14 files:
 | File | What it is |
 |---|---|
 | `PICOLLM.8xp` | the program you run (a small launcher) |
-| `PICOLLM0.8xv`, `PICOLLM1.8xv` | the app itself (103 KB) |
+| `PICOLLM0.8xv`, `PICOLLM1.8xv` | the app itself (106 KB) |
 | `PICOT.8xv` | the app's text: formulas, help, answer-check rules |
 | `PICOC.8xv` | the Ask-anything topic guesser |
 | `PICOM.8xv`, `PICOW0.8xv` … `PICOW7.8xv` | the model (about 500 KB) |
 
-Also download **clibs.8xg** (link 4).
+picoLLM does **not** need the CE C libraries (`clibs.8xg`), which many other calculator programs
+use. It draws the screen with its own code to save RAM.
 
 ## 4. Send the files to the calculator
 
 1. On the calculator, go to the home screen (press `2nd` `mode` (QUIT) until you see the
    blinking cursor). TI Connect cannot send while a program is running.
 2. In TI Connect CE, click the **Calculator Explorer** icon (second icon on the far left).
-3. Drag **all 14 picoLLM files** and **clibs.8xg** into the window, or use the
+3. Drag **all 14 picoLLM files** into the window, or use the
    **Send to calculators** button (top left) and pick them.
 4. In the dialog, set **Location** to **Archive** for every file, and keep
    **Replace existing content** checked.
@@ -81,7 +81,7 @@ You should see the picoLLM logo, then the home menu. Try **Ask anything** →
 
 ## If it says ERR:MEMORY
 
-picoLLM loads its 103 KB app into RAM while it runs, so it needs about **105 KB of free RAM**.
+picoLLM loads its 106 KB app into RAM while it runs, so it needs about **108 KB of free RAM**.
 To see how much you have: `2nd` `+` (MEM) → **2: Mem Management/Delete…**. The top line
 shows *RAM FREE*.
 
@@ -101,7 +101,6 @@ Nothing is deleted. To use an archived program in RAM again later, do the same s
 |---|---|
 | **Model not found … PICOM PICOW0-7 PICOC PICOT** | One of those files is missing or was sent to RAM and lost. Send it again, to Archive. |
 | **PICOC not found** (Ask anything) | Send `PICOC.8xv` again. |
-| A message about **libraries** / **LibLoad** | Send `clibs.8xg`. |
 | **ERR:INVALID**, or nothing happens on OS 5.5+ | arTIfiCE is not active. Redo step 5 (after a RAM reset, launch it again). |
 | TI Connect says **Calculator is busy** | Quit the program on the calculator (`2nd` `mode`), then send again. |
 

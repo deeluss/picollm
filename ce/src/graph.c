@@ -1,9 +1,9 @@
 /* picoLLM grapher: draws a gspec on a TI-style grid with pan, zoom and trace. */
-#include <graphx.h>
 #include <math.h>
 #include <string.h>
 #include <ti/getcsc.h>
 
+#include "gfx.h"
 #include "charset.h"
 #include "graph.h"
 #include "gspec.h"

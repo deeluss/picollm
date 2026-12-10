@@ -20,7 +20,8 @@ running entirely on a **TI-84 Plus CE** (48 MHz eZ80, 150 KB of RAM): no interne
 
 **What's new in v2:** answer check, step-by-step view, formula sheet, better word-problem
 topic guessing, a cleaner UI with clock and battery, and a fixed model. The app was also slimmed
-from 121 KB to 103 KB so it fits in RAM next to other programs. See [CHANGELOG.md](CHANGELOG.md).
+so it fits in RAM: it now draws the screen itself, so no extra libraries get copied into RAM
+(and you no longer need to send `clibs.8xg`). See [CHANGELOG.md](CHANGELOG.md).
 
 PicoLLM writes the solution steps itself. When it needs an exact number it writes a
 tool call such as `«(-5)^2-4*1*6»`. The calculator then computes the call with exact
@@ -59,22 +60,21 @@ or take the files from [`release/`](release/). Send these with **TI Connect CE**
 
 | File | What it is | Where |
 |---|---|---|
-| `PICOLLM.8xp` + `PICOLLM0.8xv` + `PICOLLM1.8xv` | the app (103 KB, loads into RAM) | **Archive** |
+| `PICOLLM.8xp` + `PICOLLM0.8xv` + `PICOLLM1.8xv` | the app (106 KB, loads into RAM) | **Archive** |
 | `PICOT.8xv` | the app's text: formulas, help, answer-check rules (11 KB) | **Archive** |
 | `PICOC.8xv` | Ask-anything topic classifier (27 KB) | **Archive** |
 | `PICOM.8xv` | model metadata + tokenizer (26 KB) | **Archive** |
 | `PICOW0.8xv` … `PICOW7.8xv` | model weights (480 KB) | **Archive** |
 
-You also need the free **CE C libraries** v15 or newer (`clibs.8xg`, from
-[CE-Programming/libraries](https://github.com/CE-Programming/libraries/releases)). Send it too.
+picoLLM does not use the CE C libraries (`clibs.8xg`); it draws the screen with its own code.
 Settings are saved in a small `PICOSET` AppVar the app creates.
 
 **OS 5.5 and newer** block assembly/C programs. Install the free **arTIfiCE** jailbreak
 (and optionally the Cesium shell) first. On OS 5.4 and older, run it from the
 `prgm` menu (or `Asm(prgmPICOLLM)`).
 
-Storage used: about 660 KB of Archive. While running, the 103 KB app is loaded into RAM, so
-**about 105 KB of RAM must be free** (`2nd` `mem` `2` `1` shows it). Archived files take no RAM;
+Storage used: about 660 KB of Archive. While running, the 106 KB app is loaded into RAM, so
+**about 108 KB of RAM must be free** (`2nd` `mem` `2` `1` shows it). Archived files take no RAM;
 if you get `ERR:MEMORY`, see [freeing RAM](docs/INSTALL.md#if-it-says-errmemory). The attention
 cache sits in spare screen memory.
 
@@ -106,7 +106,7 @@ names its key. You can also press `↓` from the last item to move into the row,
 to choose and press `enter`.
 
 **Files:** `PICOLLM.8xp` is a small launcher that loads `PICOLLM0` and `PICOLLM1` (the app,
-103 KB) into RAM. `PICOT` holds the app's longer text (it stays in Archive), `PICOC` is the
+106 KB) into RAM. `PICOT` holds the app's longer text (it stays in Archive), `PICOC` is the
 Ask-anything topic classifier, and `PICOM` and `PICOW0`–`PICOW7` are the model. Send all of
 them to Archive.
 
@@ -160,6 +160,7 @@ questions (`word_test.py`) the right topic is the first guess 87% of the time an
 | Int8 export into AppVars | `export.py` |
 | Ask-anything topic classifier (hashed n-grams, linear) + varied wordings | `classify.py`, `wordbank.py` |
 | Calculator app: UI, engine, eZ80 MLT kernel, C tool evaluator, grapher, answer check | `ce/src/` |
+| 8-bit screen drawing (instead of the graphx library, which would cost 11 KB of RAM) | `ce/src/gfx.c` |
 | App text (formulas, help, answer-check rules), packed into the PICOT AppVar | `ce/texts/`, `make_texts.py` |
 | PC builds of the same C code, for testing | `host/`, `eval_engine.py`, `test_*.py` |
 | PC simulator: the whole app + model, with screenshots | `host/sim/` |

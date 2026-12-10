@@ -1,9 +1,9 @@
 /* STEPS: the solution one line at a time.  The text the model wrote while
  * THINKING is kept here (with its colors); NEXT reveals the next step, and
  * after the last step comes the answer card with the answer check. */
-#include <graphx.h>
 #include <string.h>
 
+#include "gfx.h"
 #include "check.h"
 #include "keys.h"
 #include "steps.h"

@@ -3,12 +3,12 @@
  * Home: Ask anything, or a topic group -> topic.  ASK -> THINKING -> ANSWER
  * (-> GRAPH).  HELP and INFO screens hold the key guide and the model stats.
  * Files (archived AppVars): PICOM + PICOW0..7 (model), PICOC (topic classifier). */
-#include <fileioc.h>
-#include <graphx.h>
+#include <ti/vars.h>
 #include <stdint.h>
 #include <string.h>
 #include <time.h>
 
+#include "gfx.h"
 #include "charset.h"
 #include "check.h"
 #include "classify.h"
@@ -127,21 +127,19 @@ static void info_screen(void) {
 static uint8_t set_alpha_lock;
 
 static void settings_load(void) {
-    uint8_t h = ti_Open("PICOSET", "r"), b[4] = {0, 0, 0, 0};
-    if (!h) return;
-    ti_Read(b, 1, 4, h);
-    ti_Close(h);
-    if (b[0] == 1) set_alpha_lock = b[1] ? 1 : 0;
+    var_t *v = os_GetAppVarData("PICOSET", 0);
+    if (v && v->size >= 2 && v->data[0] == 1) set_alpha_lock = v->data[1] ? 1 : 0;
 }
 
+/* kept in RAM; if someone archived it, the setting is simply not saved */
 static void settings_save(void) {
-    uint8_t h = ti_Open("PICOSET", "w"), b[4];
-    if (!h) return;
-    b[0] = 1;
-    b[1] = set_alpha_lock;
-    b[2] = b[3] = 0;
-    ti_Write(b, 1, 4, h);
-    ti_Close(h);
+    int archived = 0;
+    var_t *v = os_GetAppVarData("PICOSET", &archived);
+    if (!v) v = os_CreateAppVar("PICOSET", 4);
+    if (!v || archived || v->size < 4) return;
+    v->data[0] = 1;
+    v->data[1] = set_alpha_lock;
+    v->data[2] = v->data[3] = 0;
 }
 
 static void settings_screen(void) {
@@ -647,12 +645,8 @@ static int solve_screen(int topic) {
 static const uint8_t *chunks[PICO_NCHUNK];
 
 static const uint8_t *appvar(const char *name) {
-    uint8_t h = ti_Open(name, "r");
-    const uint8_t *p;
-    if (!h) return 0;
-    p = ti_GetDataPtr(h);
-    ti_Close(h);
-    return p;
+    var_t *v = os_GetAppVarData(name, 0);
+    return v ? v->data : 0;
 }
 
 static int load_model(void) {

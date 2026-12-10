@@ -1,11 +1,11 @@
 /* picoLLM look & feel.  The button row sits over the y= window zoom trace graph
  * keys; each button names its key, and the row can also be reached with the
  * down arrow, moved along with left/right and pressed with enter. */
-#include <graphx.h>
 #include <string.h>
 #include <sys/power.h>
 #include <sys/rtc.h>
 
+#include "gfx.h"
 #include "keys.h"
 #include "texts.h"
 #include "ui.h"
@@ -46,7 +46,6 @@ static const uint8_t glyphs[][8] = {
 };
 
 void ui_init(void) {
-    const uint8_t *def;
     gfx_palette[C_LCD]    = gfx_RGBTo1555(207, 232, 243);
     gfx_palette[C_INK]    = gfx_RGBTo1555(11, 22, 34);
     gfx_palette[C_DIM]    = gfx_RGBTo1555(88, 106, 120);
@@ -57,13 +56,11 @@ void ui_init(void) {
     gfx_palette[C_OK]     = gfx_RGBTo1555(24, 120, 70);
     gfx_palette[C_WHITE]  = gfx_RGBTo1555(244, 250, 252);
     gfx_palette[C_DEEP]   = gfx_RGBTo1555(30, 52, 72);
-    def = gfx_SetFontData(font);
-    memcpy(font, def, 128 * 8);
+    memcpy(font + 32 * 8, gfx_ascii_font, 96 * 8);
     memcpy(font + 0x80 * 8, glyphs, sizeof glyphs);
-    gfx_SetMonospaceFont(8);
-    gfx_SetTextTransparentColor(0);
+    gfx_SetFontData(font);
+    gfx_SetTextTransparentColor(0);   /* text background pixels are not drawn */
     gfx_SetTextBGColor(0);
-    gfx_SetTransparentColor(0);
 }
 
 void ui_text(const char *s, int x, int y, uint8_t fg) {

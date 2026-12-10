@@ -1,8 +1,8 @@
 /* HELP: five pages.  What you get is on the left in bold; the keys that do it
  * are drawn as navy key caps on the right, like the real calculator keys. */
-#include <graphx.h>
 #include <string.h>
 
+#include "gfx.h"
 #include "keys.h"
 #include "texts.h"
 #include "misc.h"

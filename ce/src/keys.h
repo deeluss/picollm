@@ -5,6 +5,8 @@
 #ifdef __TICE__
 #include <ti/getcsc.h>
 #else
+#include <stdint.h>
+uint8_t os_GetCSC(void);
 #define sk_Down 0x01
 #define sk_Left 0x02
 #define sk_Right 0x03

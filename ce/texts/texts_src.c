@@ -223,7 +223,7 @@ static const char *const T_rules[] = {
     "Y4", "", "", "median", "med(L)",
     "Y4", "", "", "range", "max(L)-min(L)",
     "Z0", "", "x,mean,sd", "z", "(A-B)/C",
-    "Z0", "", "x,mean,sd", "below", "phi((A-B)/C)",
+    "Z1", "", "x,mean,sd", "below", "phi((A-B)/C)",
     "Z4", "", "", "s", "sx(L)",
     "Z4", "", "", "\x82", "sig(L)",
     "[0", "^ncr", "#", "", "ncr(A,B)",
