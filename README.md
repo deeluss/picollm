@@ -9,8 +9,18 @@ running entirely on a **TI-84 Plus CE** (48 MHz eZ80, 150 KB of RAM): no interne
   fractions, radicals and special-angle trig.
 * **Built-in grapher** for equations, inequalities, systems, parabolas, derivatives,
   integrals, tangent lines, limits, vectors, the unit circle and data.
-* **Accuracy:** 2,698 of 2,700 fresh problems (99.9%), measured on a PC with the exact C engine,
-  int8 weights and C math tool that run on the calculator.
+* **Answer check:** every answer is tested a second, independent way on the calculator
+  (plug the solution back in, numeric derivative/integral, or recompute the formula) and marked
+  **✓ checked**, **✗ check failed** or **not checked** (word problems).
+* **STEPS:** walk through the solution one line at a time, then see the answer and its check.
+* **Formula sheet:** 70 formulas in 5 subjects, on the calculator.
+* **Accuracy:** on 2,700 fresh problems every answer was right (2,678 matched the reference
+  exactly; the other 22 were z-scores that added or left out the optional "below" probability),
+  measured on a PC with the exact C engine, int8 weights and C math tool that run on the calculator.
+
+**What's new in v2:** answer check, step-by-step view, formula sheet, better word-problem
+topic guessing, a cleaner UI with clock and battery, and a fixed model. The app was also slimmed
+from 121 KB to 103 KB so it fits in RAM next to other programs. See [CHANGELOG.md](CHANGELOG.md).
 
 PicoLLM writes the solution steps itself. When it needs an exact number it writes a
 tool call such as `«(-5)^2-4*1*6»`. The calculator then computes the call with exact
@@ -27,13 +37,30 @@ x=(19-13)/4=3/2
 ans: x=8,x=3/2
 ```
 
+## Screens
+
+| Home | Answer + check | Step by step |
+|---|---|---|
+| ![home](docs/screens/home.png) | ![answer](docs/screens/answer.png) | ![steps](docs/screens/steps.png) |
+| **Ask anything** | **Formula sheet** | **Graph** |
+| ![topic guess](docs/screens/ask_anything.png) | ![formulas](docs/screens/formulas.png) | ![graph](docs/screens/graph.png) |
+| **HELP: letter keys** | **The check catching a wrong answer** (the v1 model's unit-vector bug) | |
+| ![letters](docs/screens/letters.png) | ![check failed](docs/screens/check_failed.png) | |
+
+(Rendered by the PC simulator in `host/sim/`, which runs the real app code and model.)
+
 ## Put it on your calculator
 
-Everything you need is in [`release/`](release/). Send these files with **TI Connect CE**:
+**New to this? Follow the [step-by-step install guide](docs/INSTALL.md)** (what to download,
+with direct links, and how to send it). The short version:
+
+**[⬇ Download picoLLM (one zip)](https://github.com/deeluss/picollm/releases/latest/download/picollm-calculator.zip)**,
+or take the files from [`release/`](release/). Send these with **TI Connect CE**:
 
 | File | What it is | Where |
 |---|---|---|
-| `PICOLLM.8xp` + `PICOLLM0.8xv` + `PICOLLM1.8xv` | the app (85 KB, loads into RAM) | **Archive** |
+| `PICOLLM.8xp` + `PICOLLM0.8xv` + `PICOLLM1.8xv` | the app (103 KB, loads into RAM) | **Archive** |
+| `PICOT.8xv` | the app's text: formulas, help, answer-check rules (11 KB) | **Archive** |
 | `PICOC.8xv` | Ask-anything topic classifier (27 KB) | **Archive** |
 | `PICOM.8xv` | model metadata + tokenizer (26 KB) | **Archive** |
 | `PICOW0.8xv` … `PICOW7.8xv` | model weights (480 KB) | **Archive** |
@@ -46,13 +73,16 @@ Settings are saved in a small `PICOSET` AppVar the app creates.
 (and optionally the Cesium shell) first. On OS 5.4 and older, run it from the
 `prgm` menu (or `Asm(prgmPICOLLM)`).
 
-Storage used: about 620 KB of Archive. While running, the 88 KB app is loaded into RAM;
-the attention cache sits in spare screen memory.
+Storage used: about 660 KB of Archive. While running, the 103 KB app is loaded into RAM, so
+**about 105 KB of RAM must be free** (`2nd` `mem` `2` `1` shows it). Archived files take no RAM;
+if you get `ERR:MEMORY`, see [freeing RAM](docs/INSTALL.md#if-it-says-errmemory). The attention
+cache sits in spare screen memory.
 
 ## Using it
 
-1. **Home:** **Ask anything**, or pick a group (Algebra … Statistics) and then a topic.
-   HELP shows the keys; INFO shows the model's stats; **SET** has the **Alpha lock** switch
+1. **Home:** **Ask anything**, a group (Algebra … Statistics) and then a topic, or the
+   **Formula sheet**. The title bar shows the time and battery. HELP shows the keys (page 6 is the
+   full letter map); INFO shows the model's stats; **SET** has the **Alpha lock** switch
    (when ON, typing starts in letters and `alpha` flips between ABC and 123).
 2. **ASK:** type the problem. **EXAMPLE** fills in an example you can edit; `math` opens a
    symbol picker. The title bar shows ABC / 123 / 2ND.
@@ -61,9 +91,11 @@ the attention cache sits in spare screen memory.
    with confidence; press SOLVE (or pick another with the arrows).
 4. **THINKING:** steps stream in, with a stats strip: tokens, tool calls, seconds per token,
    elapsed time, context used and a speed sparkline. **STOP** or `clear` stops it.
-5. **ANSWER:** the answer is boxed. **NEW**, **EDIT**, **MENU**, and **GRAPH** on the `graph`
-   key when the problem can be plotted.
-6. **GRAPH:** shows equations (both sides and their intersection), inequalities (shaded solution),
+5. **ANSWER:** the answer is boxed, with the answer check under it. **NEW**, **EDIT**, **MENU**,
+   **STEPS**, and **GRAPH** on the `graph` key when the problem can be plotted.
+6. **STEPS:** one step at a time (`↓`/`enter` next, `↑` back, **ALL** jumps to the end), then the
+   answer card with its check.
+7. **GRAPH:** shows equations (both sides and their intersection), inequalities (shaded solution),
    systems, lines, parabolas (roots and vertex), functions, f with f′, integrals (shaded area),
    tangent lines, limits (open-circle hole), points with midpoint, vectors, the unit circle,
    dot plots of data and the normal curve for z-scores. Arrows pan; **IN**, **OUT**, **FIT** and
@@ -74,15 +106,16 @@ names its key. You can also press `↓` from the last item to move into the row,
 to choose and press `enter`.
 
 **Files:** `PICOLLM.8xp` is a small launcher that loads `PICOLLM0` and `PICOLLM1` (the app,
-85 KB) into RAM. `PICOC` is the Ask-anything topic classifier; `PICOM` and `PICOW0`–`PICOW7`
-are the model. Send all of them to Archive.
+103 KB) into RAM. `PICOT` holds the app's longer text (it stays in Archive), `PICOC` is the
+Ask-anything topic classifier, and `PICOM` and `PICOW0`–`PICOW7` are the model. Send all of
+them to Archive.
 
 ### Key map (ASK screen)
 
 | Type | Key | Type | Key |
 |---|---|---|---|
 | `=` | `sto→` | `x` | `X,T,θ,n` |
-| letters | `alpha` + key (`alpha 0` = space) | alpha lock | `2nd` `alpha`, or SET → Alpha lock |
+| letters | `alpha` + the key with that green letter (`alpha` `math` = a; HELP page 6) | alpha lock | `2nd` `alpha`, or SET → Alpha lock |
 | symbols | `math` (picker) | `<` `>` `≤` `≥` | `math` or `2nd` `math` |
 | `^2` | `x²` | `√(` | `2nd` `x²` |
 | `π` | `2nd` `^` | `°` | `2nd` `apps` |
@@ -110,6 +143,9 @@ are the model. Send all of them to Archive.
 
 About 20% of the training problems are short word problems (for example
 "a 13 ft ladder leans on a wall..."). They work best when worded like the examples.
+Ask anything recognizes word problems in other wordings too: on 162 hand-written student-style
+questions (`word_test.py`) the right topic is the first guess 87% of the time and in the top 3
+98% of the time (it was 58% / 73% before `wordbank.py`).
 
 ## How it was built
 
@@ -122,23 +158,28 @@ About 20% of the training problems are short word problems (for example
 | Model: d=128, 4 layers, 4 heads with one shared K/V head, ReLU MLP 256 | `model.py` |
 | Training (1.2M problems, 95M tokens, RTX 3050) | `train.py` |
 | Int8 export into AppVars | `export.py` |
-| Ask-anything topic classifier (hashed n-grams, linear) | `classify.py` |
-| Calculator app: UI, engine, eZ80 MLT kernel, C tool evaluator, grapher | `ce/src/` |
+| Ask-anything topic classifier (hashed n-grams, linear) + varied wordings | `classify.py`, `wordbank.py` |
+| Calculator app: UI, engine, eZ80 MLT kernel, C tool evaluator, grapher, answer check | `ce/src/` |
+| App text (formulas, help, answer-check rules), packed into the PICOT AppVar | `ce/texts/`, `make_texts.py` |
 | PC builds of the same C code, for testing | `host/`, `eval_engine.py`, `test_*.py` |
+| PC simulator: the whole app + model, with screenshots | `host/sim/` |
 
-`ckpt/pico.pt` is the trained model and `data/merges.json` the tokenizer.
+`ckpt/pico_ft.pt` is the model on the calculator: `ckpt/pico.pt` fine-tuned for 6,000 steps after a
+training-data fix (unit vectors were written `6/6√2`, which the calculator reads as `(6/6)√2`).
+`data/merges.json` is the tokenizer.
 
 ### Rebuild
 
 Needs Python 3.12 with PyTorch, NumPy and SymPy; the [CE C toolchain](https://github.com/CE-Programming/toolchain)
-v15 at `C:\CEdev`; MSVC for the PC tests (`hostuild.bat`).
+v15 at `C:\CEdev`; MSVC for the PC tests (`host\build.bat`, `host\sim\build.bat`).
 
 ```
 python data.py 1200000 data 1      # training problems
 python data.py 30000 data 2        # validation problems
 python train.py --steps 40000      # about 40 min on an RTX 3050
-python export.py ckpt/pico.pt out  # int8 AppVars
+python export.py ckpt/pico_ft.pt out  # int8 AppVars
 python classify.py                 # topic classifier -> out/PICOC.8xv
+python make_texts.py               # app text -> out/PICOT.8xv and ce/src/texts.h
 cd ce && make                      # the calculator app
 ```
 
@@ -147,12 +188,15 @@ cd ce && make                      # the calculator app
 | Test | Checks | Result |
 |---|---|---|
 | `verify.py` | generated answers re-solved with SymPy | 0 errors |
-| `test_calc_c.py` | C math tool vs Python, 71K real calls + 33K fuzz | identical |
-| `eval_engine.py` | the calculator's C engine on fresh problems | 99.9% |
+| `test_calc_c.py` | C math tool vs Python, 47K real calls + 22K fuzz | identical |
+| `eval_engine.py` | the calculator's C engine on fresh problems, plus the answer check on its answers | all right; check: 0 false alarms |
+| `test_check.py` | answer check: correct answers pass, answers with one digit changed are caught | 0 false alarms, 9,504 of 9,517 caught |
+| `word_test.py` | topic classifier on hand-written word problems | 87% first guess, 98% top 3 |
 | `test_examples.py` | every on-screen example | 27/27 |
 | `test_classify_c.py` | C classifier vs Python | identical |
 | `host/input_test.exe` | every key combination, alpha lock on and off | all pass |
 | `test_graph.py` | grapher curves, intersections, windows | all non-word problems in graphable topics plot |
+| `host/sim/` | the whole app and model on a PC, screens saved as images | used for every screen in this README |
 
 ## Limits
 

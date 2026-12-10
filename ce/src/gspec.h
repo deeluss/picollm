@@ -39,6 +39,9 @@ typedef struct {
     float xmin, xmax;             /* suggested x window (xmax <= xmin: auto) */
 } gspec;
 
+/* values of A..F inside expressions */
+extern float g_var[6];
+
 /* evaluate an expression in x (and y) -- NaN on error */
 float g_eval(const char *s, float x, float y);
 
@@ -56,6 +59,9 @@ int g_extremum(const gspec *g, float x0, float x1, float *xe);
 
 /* automatic window */
 void g_window(const gspec *g, float *xmin, float *xmax, float *ymin, float *ymax);
+
+/* 1 if the text reads like a word problem */
+int g_wordy(const char *s);
 
 /* numbers -> short text */
 void g_fmt(float v, char *out);

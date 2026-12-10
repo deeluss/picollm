@@ -3,8 +3,11 @@
  * down arrow, moved along with left/right and pressed with enter. */
 #include <graphx.h>
 #include <string.h>
+#include <sys/power.h>
+#include <sys/rtc.h>
 
 #include "keys.h"
+#include "texts.h"
 #include "ui.h"
 
 static uint8_t font[256 * 8];
@@ -21,6 +24,25 @@ static const uint8_t glyphs[][8] = {
     {0x00, 0x18, 0x0C, 0xFE, 0x0C, 0x18, 0x00, 0x00}, /* → */
     {0x18, 0x3C, 0x7E, 0x18, 0x18, 0x18, 0x18, 0x00}, /* ↑ */
     {0x18, 0x18, 0x18, 0x18, 0x7E, 0x3C, 0x18, 0x00}, /* ↓ */
+    {0x00, 0x01, 0x03, 0x86, 0xCC, 0x78, 0x30, 0x00}, /* check */
+    {0x00, 0xC6, 0x6C, 0x38, 0x38, 0x6C, 0xC6, 0x00}, /* cross */
+    {0x70, 0x08, 0x30, 0x40, 0x78, 0x00, 0x00, 0x00}, /* superscript 2 */
+    {0x70, 0x08, 0x30, 0x08, 0x70, 0x00, 0x00, 0x00}, /* superscript 3 */
+    {0x0C, 0x12, 0x10, 0x10, 0x10, 0x10, 0x90, 0x60}, /* integral */
+    {0xFE, 0x60, 0x30, 0x18, 0x30, 0x60, 0xFE, 0x00}, /* capital sigma */
+    {0x00, 0x00, 0xCC, 0xCC, 0xCC, 0xF6, 0xC0, 0xC0}, /* mu */
+    {0x7C, 0x00, 0xC6, 0x6C, 0x38, 0x6C, 0xC6, 0x00}, /* x bar */
+    {0x00, 0x00, 0x00, 0x18, 0x18, 0x00, 0x00, 0x00}, /* middle dot */
+    {0x00, 0x00, 0x6C, 0x92, 0x92, 0x6C, 0x00, 0x00}, /* infinity */
+    {0x00, 0x20, 0x30, 0x38, 0x30, 0x20, 0x00, 0x00}, /* small triangle */
+    {0x10, 0x38, 0x28, 0x6C, 0x44, 0xC6, 0xFE, 0x00}, /* delta */
+    {0x00, 0x10, 0x28, 0x28, 0x44, 0x44, 0xFE, 0x00}, /* icon: triangle */
+    {0x00, 0x06, 0x06, 0x36, 0x36, 0xB6, 0xB6, 0x00}, /* icon: bars */
+    {0x00, 0xFE, 0x00, 0xFE, 0x00, 0xFE, 0x00, 0x00}, /* icon: list */
+    {0x00, 0x60, 0x90, 0x92, 0x12, 0x0C, 0x00, 0x00}, /* icon: wave */
+    {0x7C, 0xC6, 0x0C, 0x18, 0x18, 0x00, 0x18, 0x00}, /* icon: question */
+    {0x00, 0x18, 0x00, 0x7E, 0x00, 0x18, 0x00, 0x00}, /* divide */
+    {0x00, 0x66, 0x3C, 0x18, 0x3C, 0x66, 0x00, 0x00}, /* times */
 };
 
 void ui_init(void) {
@@ -32,6 +54,9 @@ void ui_init(void) {
     gfx_palette[C_FAINT]  = gfx_RGBTo1555(160, 192, 207);
     gfx_palette[C_ERR]    = gfx_RGBTo1555(160, 36, 36);
     gfx_palette[C_PANEL]  = gfx_RGBTo1555(190, 219, 232);
+    gfx_palette[C_OK]     = gfx_RGBTo1555(24, 120, 70);
+    gfx_palette[C_WHITE]  = gfx_RGBTo1555(244, 250, 252);
+    gfx_palette[C_DEEP]   = gfx_RGBTo1555(30, 52, 72);
     def = gfx_SetFontData(font);
     memcpy(font, def, 128 * 8);
     memcpy(font + 0x80 * 8, glyphs, sizeof glyphs);
@@ -97,6 +122,59 @@ void ui_title_right(const char *right) {
     gfx_FillRectangle_NoClip(176, 0, 144, BAR_H);
     if (right) ui_bold(right, 311 - ui_w(right), 7, C_LCD);
 }
+
+/* clock and battery at the right of the title bar */
+void ui_status(void) {
+    char t[8];
+    int h = rtc_Hours, m = rtc_Minutes, lvl = boot_GetBatteryStatus(), i;
+    if (h > 23 || m > 59) return;
+    h = h % 12 ? h % 12 : 12;
+    ui_num(t, (unsigned long)h);
+    i = (int)strlen(t);
+    t[i++] = ':';
+    t[i++] = (char)('0' + m / 10);
+    t[i++] = (char)('0' + m % 10);
+    t[i] = 0;
+    ui_bold(t, 278 - ui_w(t), 7, C_LCD);
+    /* battery: outline, tip, up to 4 bars */
+    gfx_SetColor(C_LCD);
+    gfx_Rectangle_NoClip(286, 6, 26, 11);
+    gfx_FillRectangle_NoClip(312, 9, 2, 5);
+    if (lvl > 4) lvl = 4;
+    for (i = 0; i < lvl; i++) gfx_FillRectangle_NoClip(288 + i * 6, 8, 5, 7);
+}
+
+void ui_badge(int x, int y, int size, const char *glyph, uint8_t bg, uint8_t fg) {
+    int sc = size >= 20 ? 2 : 1;
+    gfx_SetColor(bg);
+    gfx_FillRectangle_NoClip(x + 1, y, size - 2, size);
+    gfx_FillRectangle_NoClip(x, y + 1, size, size - 2);
+    gfx_SetTextScale((uint8_t)sc, (uint8_t)sc);
+    ui_text(glyph, x + (size - 8 * sc) / 2, y + (size - 8 * sc) / 2, fg);
+    gfx_SetTextScale(1, 1);
+}
+
+/* a box with cut corners */
+void ui_card(int x, int y, int w, int h, uint8_t fill, uint8_t edge) {
+    gfx_SetColor(fill);
+    gfx_FillRectangle_NoClip(x + 1, y + 1, w - 2, h - 2);
+    gfx_SetColor(edge);
+    gfx_HorizLine_NoClip(x + 2, y, w - 4);
+    gfx_HorizLine_NoClip(x + 2, y + h - 1, w - 4);
+    gfx_VertLine_NoClip(x, y + 2, h - 4);
+    gfx_VertLine_NoClip(x + w - 1, y + 2, h - 4);
+    gfx_SetPixel(x + 1, y + 1);
+    gfx_SetPixel(x + w - 2, y + 1);
+    gfx_SetPixel(x + 1, y + h - 2);
+    gfx_SetPixel(x + w - 2, y + h - 2);
+}
+
+void ui_lines(int first, int n, int x, int y, int dy, uint8_t color) {
+    int i;
+    for (i = 0; i < n; i++) ui_text(tx(first + i), x, y + i * dy, color);
+}
+
+void ui_center(const char *s, int y, uint8_t fg) { ui_bold(s, 160 - ui_w(s) / 2, y, fg); }
 
 void ui_meter(int x, int y, int w, int h, int val, int max) {
     int f = max > 0 ? (int)((long)w * val / max) : 0;

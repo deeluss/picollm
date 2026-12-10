@@ -4,12 +4,15 @@
 #include <math.h>
 #include <string.h>
 
+#include "calc.h"
 #include "charset.h"
 #include "gspec.h"
+#include "texts.h"
 
 #define PI_F 3.14159265f
 
 /* ---- evaluator ------------------------------------------------------------------ */
+float g_var[6];   /* A..F in an expression (the answer check's formulas) */
 typedef struct {
     const char *s;
     int i, err;
@@ -36,7 +39,15 @@ static int starts(ev_t *e, const char *w) {
 }
 
 static const char *const FN[] = {"asin", "acos", "atan", "sqrt", "sin", "cos", "tan", "log", "exp",
-                                 "abs", "ln", 0};
+                                 "abs", "ln", "phi", "ncr", "npr", 0};
+
+/* a(a-1)...(a-k+1), divided by k! when choose */
+static float falling(float a, float k, int choose) {
+    float v = 1;
+    int i;
+    for (i = 0; i < (int)k; i++) v = v * (a - (float)i) / (choose ? (float)(i + 1) : 1.0f);
+    return v;
+}
 
 static float call_fn(int f, float a, float b, int nargs) {
     switch (f) {
@@ -53,6 +64,14 @@ static float call_fn(int f, float a, float b, int nargs) {
         case 8: return expf(a);
         case 9: return fabsf(a);
         case 10: return a <= 0 ? NAN : logf(a);
+        case 11: {   /* normal CDF (Abramowitz-Stegun erf, error < 2e-7) */
+            float x = fabsf(a) / 1.41421356f, t = 1 / (1 + 0.3275911f * x);
+            float y = 1 - ((((1.061405429f * t - 1.453152027f) * t + 1.421413741f) * t - 0.284496736f) * t +
+                           0.254829592f) * t * expf(-x * x);
+            return a >= 0 ? 0.5f * (1 + y) : 0.5f * (1 - y);
+        }
+        case 12: return falling(a, b, 1);
+        case 13: return falling(a, b, 0);
     }
     return NAN;
 }
@@ -105,6 +124,8 @@ static float e_primary(ev_t *e) {
     }
     if (eat(e, 'x')) return e->x;
     if (eat(e, 'y')) return e->y;
+    c = pk(e);
+    if (c >= 'A' && c <= 'F') { e->i++; return g_var[c - 'A']; }
     if (eat(e, 'e')) return 2.7182818f;
     e->err = 1;
     return NAN;
@@ -112,6 +133,7 @@ static float e_primary(ev_t *e) {
 
 static float e_power(ev_t *e) {
     float v = e_primary(e);
+    if (eat(e, '!')) v = falling(v, v, 0);
     if (eat(e, '^')) {
         float p = e_unary(e);
         if (v < 0 && p != floorf(p)) return NAN;
@@ -129,7 +151,7 @@ static float e_unary(ev_t *e) {
 
 static int implicit_next(ev_t *e) {
     int c = pk(e);
-    if (c == 'x' || c == 'y' || c == '(' || c == CH_PI || c == CH_SQRT) return 1;
+    if (c == 'x' || c == 'y' || c == '(' || c == CH_PI || c == CH_SQRT || (c >= 'A' && c <= 'F')) return 1;
     if (c >= 'a' && c <= 'z') return 1;   /* function names, e */
     return 0;
 }
@@ -156,6 +178,9 @@ static float e_expr(ev_t *e) {
         else return v;
     }
 }
+
+float g_eval(const char *s, float x, float y);
+static float ev(const char *s) { return g_eval(s, 0, 0); }
 
 float g_eval(const char *s, float x, float y) {
     ev_t e;
@@ -190,33 +215,8 @@ float g_curve(const gspec *g, int c, float x) {
 
 /* ---- text helpers ------------------------------------------------------------------ */
 void g_fmt(float v, char *out) {
-    char t[16];
-    long ip;
-    int fp, n = 0, neg;
-    if (isnan(v)) { strcpy(out, "?"); return; }
-    neg = v < 0;
-    if (neg) v = -v;
-    if (v >= 100000.0f) {
-        ip = (long)(v + 0.5f);
-        fp = 0;
-    } else {
-        long t3 = (long)(v * 1000.0f + 0.5f);
-        ip = t3 / 1000;
-        fp = (int)(t3 % 1000);
-    }
-    if (ip == 0 && fp == 0) neg = 0;
-    if (neg) *out++ = '-';
-    do { t[n++] = (char)('0' + ip % 10); ip /= 10; } while (ip);
-    while (n) *out++ = t[--n];
-    if (fp) {
-        *out++ = '.';
-        *out++ = (char)('0' + fp / 100);
-        if (fp % 100) {
-            *out++ = (char)('0' + fp / 10 % 10);
-            if (fp % 10) *out++ = (char)('0' + fp % 10);
-        }
-    }
-    *out = 0;
+    if (isnan(v)) strcpy(out, "?");
+    else calc_fmt(fabsf(v) >= 1e5f ? floorf(v + 0.5f) : v, out);   /* big values: no decimals */
 }
 
 static void cpy(char *d, const char *s, size_t n) {
@@ -278,12 +278,9 @@ static int has_x(const char *s) {
     return 0;
 }
 
-/* word problems contain real words; math prompts only contain these names */
+/* word problems contain real words; math prompts only contain known names
+ * (the KNOWN list in the PICOT texts, shared with the topic classifier) */
 static int has_words(const char *s) {
-    static const char *const known[] = {"sin", "cos", "tan", "asin", "acos", "atan", "log", "exp",
-                                        "abs", "sqrt", "vertex", "inverse", "rad", "deg", "ncr",
-                                        "npr", "unit", "dot", "angle", "inf", "mean", "find", "side",
-                                        "hyp", "opp", "adj", "area", 0};
     int words = 0;
     while (*s) {
         if (*s >= 'a' && *s <= 'z') {
@@ -293,8 +290,10 @@ static int has_words(const char *s) {
             while (*s >= 'a' && *s <= 'z') s++;
             n = (size_t)(s - w);
             if (n < 3) continue;
-            for (i = 0; known[i]; i++)
-                if (strlen(known[i]) == n && !strncmp(known[i], w, n)) ok = 1;
+            for (i = 0; i < TX_KNOWN_N; i++) {
+                const char *k = tx(TX_KNOWN + i);
+                if (strlen(k) == n && !strncmp(k, w, n)) ok = 1;
+            }
             if (!ok) words++;
         } else {
             s++;
@@ -303,7 +302,12 @@ static int has_words(const char *s) {
     return words >= 2;
 }
 
-static int add_curve(gspec *g, const char *expr, int implicit, int col, const char *label) {
+int g_wordy(const char *s) { return has_words(s); }
+
+static gspec *gg;   /* the spec g_build is filling */
+
+static int add_curve(const char *expr, int implicit, int col, const char *label) {
+    gspec *g = gg;
     int c = g->ncurve;
     if (c >= G_MAXC || !*expr) return -1;
     cpy(g->cexp[c], expr, G_EXPR);
@@ -314,7 +318,8 @@ static int add_curve(gspec *g, const char *expr, int implicit, int col, const ch
     return c;
 }
 
-static void add_pt(gspec *g, float x, float y, int open) {
+static void add_pt(float x, float y, int open) {
+    gspec *g = gg;
     if (g->npts >= G_MAXP || isnan(x) || isnan(y)) return;
     g->px[g->npts] = x;
     g->py[g->npts] = y;
@@ -322,7 +327,8 @@ static void add_pt(gspec *g, float x, float y, int open) {
     g->npts++;
 }
 
-static void add_seg(gspec *g, float x0, float y0, float x1, float y1, int arrow) {
+static void add_seg(float x0, float y0, float x1, float y1, int arrow) {
+    gspec *g = gg;
     if (g->nseg >= G_MAXSEG) return;
     g->sx0[g->nseg] = x0; g->sy0[g->nseg] = y0;
     g->sx1[g->nseg] = x1; g->sy1[g->nseg] = y1;
@@ -346,8 +352,8 @@ static int parse_points(const char *s, float *xs, float *ys, int max) {
         if (la >= sizeof a || lb >= sizeof b) break;
         memcpy(a, o + 1, la); a[la] = 0;
         memcpy(b, m + 1, lb); b[lb] = 0;
-        xs[n] = g_eval(a, 0, 0);
-        ys[n] = g_eval(b, 0, 0);
+        xs[n] = ev(a);
+        ys[n] = ev(b);
         if (!isnan(xs[n]) && !isnan(ys[n])) n++;
         s = c + 1;
     }
@@ -387,7 +393,7 @@ static int build_eq(gspec *g, const char *p0) {
     rel = find_rel(p, &pos);
     if (!has_x(p)) return 0;
     if (!rel) {
-        add_curve(g, p, 0, GC_INK, 0);
+        add_curve(p, 0, GC_INK, 0);
         g->mark_roots = 1;
         return 1;
     }
@@ -395,16 +401,16 @@ static int build_eq(gspec *g, const char *p0) {
     memcpy(L, p, (size_t)pos);
     L[pos] = 0;
     cpy(R, p + pos + 1, sizeof R);
-    if (rel == '=' && !has_x(R) && g_eval(R, 0, 0) == 0) {
-        add_curve(g, L, 0, GC_INK, 0);
+    if (rel == '=' && !has_x(R) && ev(R) == 0) {
+        add_curve(L, 0, GC_INK, 0);
         g->mark_roots = 1;
         return 1;
     }
     strcpy(lab, "y=");
     cpy(lab + 2, L, sizeof lab - 2);
-    add_curve(g, L, 0, GC_INK, lab);
+    add_curve(L, 0, GC_INK, lab);
     cpy(lab + 2, R, sizeof lab - 2);
-    add_curve(g, R, 0, GC_ACCENT, lab);
+    add_curve(R, 0, GC_ACCENT, lab);
     g->mark_roots = 1;
     if (rel != '=') g->ineq_rel = rel;
     return 1;
@@ -425,6 +431,7 @@ int g_build(gspec *g, int topic, const char *prompt0, const char *answer) {
     const char *prompt = prompt0;
     int np;
     memset(g, 0, sizeof *g);
+    gg = g;
     g->kind = GK_XY;
     g->xmax = -1;
     if (has_words(prompt0)) {
@@ -454,72 +461,72 @@ int g_build(gspec *g, int topic, const char *prompt0, const char *answer) {
             return build_eq(g, prompt);
         case 6:   /* quadratics */
             if (!strncmp(prompt, "vertex ", 7)) {
-                add_curve(g, prompt + 7, 0, GC_INK, 0);
+                add_curve(prompt + 7, 0, GC_INK, 0);
                 g->mark_extremum = 1;
                 return 1;
             }
             return build_eq(g, prompt);
         case 2:   /* systems */
             if (np != 2) return 0;
-            add_curve(g, part[0], 1, GC_INK, 0);
-            add_curve(g, part[1], 1, GC_ACCENT, 0);
+            add_curve(part[0], 1, GC_INK, 0);
+            add_curve(part[1], 1, GC_ACCENT, 0);
             g->mark_roots = 1;
             return 1;
         case 3: { /* slope & lines */
             float xs[2], ys[2];
             if (prompt[0] == '(' || !strncmp(prompt, "m=", 2)) {
                 int n = parse_points(prompt, xs, ys, 2), i;
-                for (i = 0; i < n; i++) add_pt(g, xs[i], ys[i], 0);
+                for (i = 0; i < n; i++) add_pt(xs[i], ys[i], 0);
                 if (answer && !strncmp(answer, "x=", 2)) {
-                    float k = g_eval(answer + 2, 0, 0);
-                    add_seg(g, k, -1e4f, k, 1e4f, 0);
+                    float k = ev(answer + 2);
+                    add_seg(k, -1e4f, k, 1e4f, 0);
                 } else if (answer && !strncmp(answer, "y=", 2)) {
-                    add_curve(g, answer + 2, 0, GC_INK, answer);
+                    add_curve(answer + 2, 0, GC_INK, answer);
                 }
                 return g->npts > 0;
             }
             if (!strchr(prompt, 'y')) return 0;
-            add_curve(g, prompt, 1, GC_INK, 0);
+            add_curve(prompt, 1, GC_INK, 0);
             return 1;
         }
         case 8: { /* functions */
             if (strncmp(part[0], "f(x)=", 5)) return 0;
-            add_curve(g, part[0] + 5, 0, GC_INK, part[0]);
+            add_curve(part[0] + 5, 0, GC_INK, part[0]);
             if (np == 2 && !strcmp(part[1], "inverse")) {
                 if (answer && strchr(answer, '='))
-                    add_curve(g, after_eq(answer), 0, GC_ACCENT, answer);
-                add_curve(g, "x", 0, GC_DIM, "y=x");
+                    add_curve(after_eq(answer), 0, GC_ACCENT, answer);
+                add_curve("x", 0, GC_DIM, "y=x");
                 g->equal_aspect = 1;
             } else if (np == 2 && !strncmp(part[1], "f(", 2)) {
                 float a;
                 cpy(tmp, part[1] + 2, sizeof tmp);
                 if (strchr(tmp, ')')) *strchr(tmp, ')') = 0;
-                a = g_eval(tmp, 0, 0);
-                add_pt(g, a, g_eval(part[0] + 5, a, 0), 0);
+                a = ev(tmp);
+                add_pt(a, g_eval(part[0] + 5, a, 0), 0);
             } else if (np == 3 && !strncmp(part[1], "g(x)=", 5)) {
-                add_curve(g, part[1] + 5, 0, GC_ACCENT, part[1]);
+                add_curve(part[1] + 5, 0, GC_ACCENT, part[1]);
             }
             return 1;
         }
         case 12: { /* distance & midpoint */
             float xs[2], ys[2];
             if (parse_points(prompt, xs, ys, 2) != 2) return 0;
-            add_pt(g, xs[0], ys[0], 0);
-            add_pt(g, xs[1], ys[1], 0);
-            add_pt(g, (xs[0] + xs[1]) / 2, (ys[0] + ys[1]) / 2, 1);
-            add_seg(g, xs[0], ys[0], xs[1], ys[1], 0);
+            add_pt(xs[0], ys[0], 0);
+            add_pt(xs[1], ys[1], 0);
+            add_pt((xs[0] + xs[1]) / 2, (ys[0] + ys[1]) / 2, 1);
+            add_seg(xs[0], ys[0], xs[1], ys[1], 0);
             g->equal_aspect = 1;
             return 1;
         }
         case 16: { /* unit circle */
             const char *o = strchr(prompt, '(');
             float deg = NAN;
-            if (!strncmp(prompt, "rad ", 4)) deg = g_eval(prompt + 4, 0, 0);
-            else if (!strncmp(prompt, "deg ", 4)) deg = g_eval(prompt + 4, 0, 0) * 180.0f / PI_F;
+            if (!strncmp(prompt, "rad ", 4)) deg = ev(prompt + 4);
+            else if (!strncmp(prompt, "deg ", 4)) deg = ev(prompt + 4) * 180.0f / PI_F;
             else if (o) {
                 cpy(tmp, o + 1, sizeof tmp);
                 if (strchr(tmp, ')')) *strchr(tmp, ')') = 0;
-                deg = g_eval(tmp, 0, 0);
+                deg = ev(tmp);
             }
             if (isnan(deg)) return 0;
             g->kind = GK_UNIT;
@@ -530,14 +537,14 @@ int g_build(gspec *g, int topic, const char *prompt0, const char *answer) {
             float t0, t1, t2, d, r;
             int k, n, geo;
             if (np != 4 || (part[3][0] != 'a' && part[3][0] != 's')) return 0;
-            t0 = g_eval(part[0], 0, 0); t1 = g_eval(part[1], 0, 0); t2 = g_eval(part[2], 0, 0);
-            k = (int)g_eval(part[3] + 1, 0, 0);
+            t0 = ev(part[0]); t1 = ev(part[1]); t2 = ev(part[2]);
+            k = (int)ev(part[3] + 1);
             if (isnan(t0) || isnan(t1) || isnan(t2) || k < 1) return 0;
             d = t1 - t0;
             geo = fabsf((t2 - t1) - d) > 1e-6f && t0 != 0;
             r = geo ? t1 / t0 : 0;
             for (n = 1; n <= k && n <= G_MAXP; n++)
-                add_pt(g, (float)n, geo ? t0 * powf(r, (float)(n - 1)) : t0 + (n - 1) * d, n == k);
+                add_pt((float)n, geo ? t0 * powf(r, (float)(n - 1)) : t0 + (n - 1) * d, n == k);
             g->xmin = 0;
             g->xmax = (float)(k < G_MAXP ? k : G_MAXP) + 1;
             return 1;
@@ -546,23 +553,23 @@ int g_build(gspec *g, int topic, const char *prompt0, const char *answer) {
             float xs[2], ys[2];
             int n = parse_points(prompt, xs, ys, 2);
             if (n < 1) return 0;
-            add_seg(g, 0, 0, xs[0], ys[0], 1);
+            add_seg(0, 0, xs[0], ys[0], 1);
             if (n == 2) {
-                add_seg(g, 0, 0, xs[1], ys[1], 1);
+                add_seg(0, 0, xs[1], ys[1], 1);
                 if (strchr(prompt, '+') || (strchr(prompt, ')') && strchr(prompt, ')')[1] == '-')) {
                     float s = strchr(prompt, '+') ? 1.0f : -1.0f;
-                    add_seg(g, 0, 0, xs[0] + s * xs[1], ys[0] + s * ys[1], 1);
+                    add_seg(0, 0, xs[0] + s * xs[1], ys[0] + s * ys[1], 1);
                 }
             } else if (prompt[0] != '(' && prompt[0] != '|' && strncmp(prompt, "unit", 4)) {
                 cpy(tmp, prompt, sizeof tmp);
                 if (strchr(tmp, '(')) *strchr(tmp, '(') = 0;
                 {
-                    float k = g_eval(tmp, 0, 0);
-                    if (!isnan(k)) add_seg(g, 0, 0, k * xs[0], k * ys[0], 1);
+                    float k = ev(tmp);
+                    if (!isnan(k)) add_seg(0, 0, k * xs[0], k * ys[0], 1);
                 }
             } else if (!strncmp(prompt, "unit", 4)) {
                 float m = sqrtf(xs[0] * xs[0] + ys[0] * ys[0]);
-                if (m > 0) add_seg(g, 0, 0, xs[0] / m, ys[0] / m, 1);
+                if (m > 0) add_seg(0, 0, xs[0] / m, ys[0] / m, 1);
             }
             g->equal_aspect = 1;
             return 1;
@@ -571,34 +578,34 @@ int g_build(gspec *g, int topic, const char *prompt0, const char *answer) {
             float a, L;
             if (np < 2 || strncmp(part[0], "x=", 2)) return 0;
             cpy(tmp, prompt + strlen(part[0]) + 1, sizeof tmp);
-            add_curve(g, tmp, 0, GC_INK, 0);
+            add_curve(tmp, 0, GC_INK, 0);
             if (!strcmp(part[0] + 2, "inf")) return 1;
-            a = g_eval(part[0] + 2, 0, 0);
+            a = ev(part[0] + 2);
             if (isnan(a)) return 1;
-            L = answer ? g_eval(answer, 0, 0) : NAN;
+            L = answer ? ev(answer) : NAN;
             if (isnan(L)) L = (g_eval(tmp, a - 1e-3f, 0) + g_eval(tmp, a + 1e-3f, 0)) / 2;
-            add_pt(g, a, L, 1);
+            add_pt(a, L, 1);
             g->xmin = a - 6;
             g->xmax = a + 6;
             return 1;
         }
         case 21: { /* derivatives */
-            add_curve(g, part[0], 0, GC_INK, "f");
+            add_curve(part[0], 0, GC_INK, "f");
             if (np == 2 && !strncmp(part[1], "x=", 2)) {
-                float a = g_eval(part[1] + 2, 0, 0);
-                add_pt(g, a, g_eval(part[0], a, 0), 0);
+                float a = ev(part[1] + 2);
+                add_pt(a, g_eval(part[0], a, 0), 0);
             } else if (answer && *answer) {
-                add_curve(g, strchr(answer, '=') ? after_eq(answer) : answer, 0, GC_ACCENT, "f'");
+                add_curve(strchr(answer, '=') ? after_eq(answer) : answer, 0, GC_ACCENT, "f'");
             }
             return has_x(part[0]);
         }
         case 22: { /* integrals */
             if (!has_x(part[0])) return 0;
-            add_curve(g, part[0], 0, GC_INK, "f");
+            add_curve(part[0], 0, GC_INK, "f");
             if (np == 3) {
                 g->shade = 1;
-                g->sa = g_eval(part[1], 0, 0);
-                g->sb = g_eval(part[2], 0, 0);
+                g->sa = ev(part[1]);
+                g->sb = ev(part[2]);
                 if (answer) {
                     strcpy(g->info, "area = ");
                     cpy(g->info + 7, answer, sizeof g->info - 7);
@@ -608,17 +615,17 @@ int g_build(gspec *g, int topic, const char *prompt0, const char *answer) {
             } else if (answer && *answer) {
                 cpy(tmp, answer, sizeof tmp);
                 strip_c(tmp);
-                add_curve(g, tmp, 0, GC_ACCENT, "F");
+                add_curve(tmp, 0, GC_ACCENT, "F");
             }
             return 1;
         }
         case 23: { /* tangent lines */
             float a;
             if (np != 2 || strncmp(part[1], "x=", 2)) return 0;
-            a = g_eval(part[1] + 2, 0, 0);
-            add_curve(g, part[0], 0, GC_INK, "f");
-            if (answer && !strncmp(answer, "y=", 2)) add_curve(g, answer + 2, 0, GC_ACCENT, answer);
-            add_pt(g, a, g_eval(part[0], a, 0), 0);
+            a = ev(part[1] + 2);
+            add_curve(part[0], 0, GC_INK, "f");
+            if (answer && !strncmp(answer, "y=", 2)) add_curve(answer + 2, 0, GC_ACCENT, answer);
+            add_pt(a, g_eval(part[0], a, 0), 0);
             g->xmin = a - 6;
             g->xmax = a + 6;
             return 1;
@@ -626,9 +633,9 @@ int g_build(gspec *g, int topic, const char *prompt0, const char *answer) {
         case 24: case 25: { /* data lists -> dot plot; z-scores -> normal curve */
             const char *lst = strchr(prompt, ':') ? strchr(prompt, ':') + 1 : prompt;
             if (topic == 25 && !strncmp(prompt, "x=", 2) && np == 3) {
-                float X = g_eval(part[0] + 2, 0, 0);
-                float M = g_eval(part[1] + 5, 0, 0);
-                float S = g_eval(part[2] + 3, 0, 0);
+                float X = ev(part[0] + 2);
+                float M = ev(part[1] + 5);
+                float S = ev(part[2] + 3);
                 static char m[16], s[16];
                 if (isnan(X) || isnan(M) || isnan(S) || S <= 0) return 0;
                 g_fmt(M, m);
@@ -638,13 +645,13 @@ int g_build(gspec *g, int topic, const char *prompt0, const char *answer) {
                 strcat(tmp, ")/");
                 strcat(tmp, s);
                 strcat(tmp, ")^2/2)");
-                add_curve(g, tmp, 0, GC_INK, "normal");
+                add_curve(tmp, 0, GC_INK, "normal");
                 g->shade = 1;
                 g->sa = M - 4 * S;
                 g->sb = X;
                 g->xmin = M - 4 * S;
                 g->xmax = M + 4 * S;
-                add_seg(g, X, 0, X, 1, 0);
+                add_seg(X, 0, X, 1, 0);
                 if (answer) cpy(g->info, answer, sizeof g->info);
                 return 1;
             }
@@ -661,7 +668,7 @@ int g_build(gspec *g, int topic, const char *prompt0, const char *answer) {
                 n = split_top(tmp, ',', vals, 24);
                 g->kind = GK_DOTS;
                 for (i = 0; i < n; i++) {
-                    float v = g_eval(vals[i], 0, 0);
+                    float v = ev(vals[i]);
                     if (!isnan(v)) g->vals[g->nvals++] = v;
                 }
                 return g->nvals > 0;
@@ -759,16 +766,32 @@ static float kth(float *v, int n, int k) {
     return v[k];
 }
 
+/* widen lo..hi to include v[0..n) */
+static void grow(const float *v, int n, float *lo, float *hi) {
+    int i;
+    for (i = 0; i < n; i++) {
+        if (v[i] < *lo) *lo = v[i];
+        if (v[i] > *hi) *hi = v[i];
+    }
+}
+
+/* make lo..hi include 0 (vectors start at the origin) */
+static void with0(float *lo, float *hi) {
+    if (*lo > 0) *lo = 0;
+    if (*hi < 0) *hi = 0;
+}
+
+static void center(float c, float span, float *a, float *b) {
+    *a = c - span / 2;
+    *b = c + span / 2;
+}
+
 void g_window(const gspec *g, float *xmin, float *xmax, float *ymin, float *ymax) {
     static float ys[400], keys[48], r[8];
-    float lo, hi, span, c;
+    float lo = 1e30f, hi = -1e30f, span;
     int nk = 0, i, n = 0, j;
     if (g->kind == GK_DOTS) {
-        lo = 1e30f; hi = -1e30f;
-        for (i = 0; i < g->nvals; i++) {
-            if (g->vals[i] < lo) lo = g->vals[i];
-            if (g->vals[i] > hi) hi = g->vals[i];
-        }
+        grow(g->vals, g->nvals, &lo, &hi);
         span = hi - lo;
         if (span < 1) span = 1;
         *xmin = lo - span * 0.1f;
@@ -791,18 +814,10 @@ void g_window(const gspec *g, float *xmin, float *xmax, float *ymin, float *ymax
             if (fabsf(g->sx1[i]) < 1e3f) keys[nk++] = g->sx1[i];
         }
         if (nk) {
-            lo = hi = keys[0];
-            for (i = 1; i < nk; i++) {
-                if (keys[i] < lo) lo = keys[i];
-                if (keys[i] > hi) hi = keys[i];
-            }
-            if (g->nseg && lo > 0) lo = 0;      /* vectors start at the origin */
-            if (g->nseg && hi < 0) hi = 0;
+            grow(keys, nk, &lo, &hi);
+            if (g->nseg) with0(&lo, &hi);
             span = (hi - lo) * 1.5f;
-            if (span < 10) span = 10;
-            c = (lo + hi) / 2;
-            *xmin = c - span / 2;
-            *xmax = c + span / 2;
+            center((lo + hi) / 2, span < 10 ? 10 : span, xmin, xmax);
         } else {
             *xmin = -5;
             *xmax = 5;
@@ -824,14 +839,8 @@ void g_window(const gspec *g, float *xmin, float *xmax, float *ymin, float *ymax
     } else {
         lo = kth(ys, n, n / 12);
         hi = kth(ys, n, n - 1 - n / 12);
-        for (i = 0; i < g->npts; i++) {
-            if (g->py[i] < lo) lo = g->py[i];
-            if (g->py[i] > hi) hi = g->py[i];
-        }
-        if (g->nseg) {
-            if (lo > 0) lo = 0;
-            if (hi < 0) hi = 0;
-        }
+        grow(g->py, g->npts, &lo, &hi);
+        if (g->nseg) with0(&lo, &hi);
         span = hi - lo;
         if (span < 1e-3f) span = 2;
         /* show the x-axis when it is close */
@@ -845,15 +854,7 @@ void g_window(const gspec *g, float *xmin, float *xmax, float *ymin, float *ymax
     if (g->equal_aspect) {
         /* plot area is 308 x 168 pixels */
         float xr = *xmax - *xmin, yr = *ymax - *ymin, want = xr * 168.0f / 308.0f;
-        if (want >= yr) {
-            c = (*ymin + *ymax) / 2;
-            *ymin = c - want / 2;
-            *ymax = c + want / 2;
-        } else {
-            float wx = yr * 308.0f / 168.0f;
-            c = (*xmin + *xmax) / 2;
-            *xmin = c - wx / 2;
-            *xmax = c + wx / 2;
-        }
+        if (want >= yr) center((*ymin + *ymax) / 2, want, ymin, ymax);
+        else center((*xmin + *xmax) / 2, yr * 308.0f / 168.0f, xmin, xmax);
     }
 }

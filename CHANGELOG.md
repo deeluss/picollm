@@ -1,0 +1,67 @@
+# Changelog
+
+## v2.0
+
+**Install:** [beginner guide](docs/INSTALL.md) ·
+[⬇ picollm-calculator.zip](https://github.com/deeluss/picollm/releases/latest/download/picollm-calculator.zip).
+Send all 14 files again; the new `PICOT.8xv` is required.
+
+### New
+
+* **Answer check.** After solving, picoLLM tests its own answer a second, independent way and
+  shows **✓ checked**, **✗ check failed: may be wrong** or **not checked**, with one line saying
+  what it did:
+  * equations and inequalities: put the answer back in (both sides, boundary, direction)
+  * quadratics: both roots give 0, and their sum matches −b/a
+  * expand, factor, exponent rules: same value at test points
+  * derivatives, integrals, tangent lines, limits: numeric slope, numeric area, value near the point
+  * geometry, trig, vectors, statistics, probability: recomputed from the numbers in the problem,
+    using 66 formula rules
+  * word problems are not checked (their wording varies too much to read reliably)
+
+  On the PC it passes every correct answer (0 false alarms on 9,703 answers) and catches
+  9,504 of 9,517 answers with one digit changed.
+* **STEPS** (`trace` key on the answer screen). The solution one line at a time, with a progress bar,
+  ending on an answer card with the check.
+* **Formula sheet** (home screen, last item). 70 formulas in Algebra, Geometry, Trig & Precalc,
+  Calculus and Statistics.
+* **Better word-problem recognition in Ask anything.** The topic classifier now also learns from
+  varied wordings (`wordbank.py`). On 162 hand-written student questions the first guess is right
+  87% of the time (was 58%) and the right topic is in the top 3 98% of the time (was 73%).
+* **Cleaner, more detailed UI.** Icon menus with subtitles, the time and battery in the title bar,
+  card-style input and answer boxes, colored check badges, and a 6th HELP page with the full letter
+  map (which key types each letter).
+
+### Fixed
+
+* **Unit vectors were wrong** when the length was a square root: the training data wrote `6/6√2`,
+  which the calculator reads as `(6/6)√2`. The generator was fixed and the model fine-tuned for
+  6,000 steps; `unit (6,6)` now gives `(√2/2,√2/2)`. The answer check found this bug.
+* Graph corner labels no longer get crossed by curves; the unit-circle legend no longer overlaps
+  the point label.
+
+### Smaller app
+
+The app is **103 KB** (v2 with all features was 121 KB at first, and v1 was 88 KB) so it fits in the
+RAM of a typical calculator:
+
+* longer text (formulas, help, answer-check rules, topic names) moved into the archived `PICOT`
+  AppVar, which takes no RAM
+* formula checks became a data table instead of code
+* the exact calculator passes its numbers by pointer and dispatches functions by index
+* shared helpers in the grapher and checker
+
+All PC tests give the same results as before these changes: the C calculator still matches Python
+on 69,426 expressions, the grapher output is byte-identical on its test problems, and the
+classifier still matches Python on 1,620 inputs.
+
+### Requirements
+
+* about **105 KB of free RAM** while picoLLM runs (see [ERR:MEMORY](docs/INSTALL.md#if-it-says-errmemory))
+* about 660 KB of Archive
+* CE C libraries v15+ and, on OS 5.5 or newer, arTIfiCE
+
+## v1.0
+
+First release: the 0.5M-parameter step-by-step solver with exact tool calls, 27 topics,
+Ask anything, the grapher, alpha lock setting, HELP and INFO screens.

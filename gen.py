@@ -1193,8 +1193,8 @@ def g_vec(R):
             a = 3
         S = Sol(sp(R, f"unit ({a},{b})"))
         m = S.w(f"|v|=«√({pn(a)}^2+{pn(b)}^2)»\n")
-        x = S.w(f"«{n(a)}/{m}», ")
-        y = S.w(f"«{n(b)}/{m}»\n")
+        x = S.w(f"«{n(a)}/({m})», ")
+        y = S.w(f"«{n(b)}/({m})»\n")
         S.w(f"ans: ({x},{y})")
     return S
 

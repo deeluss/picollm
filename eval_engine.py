@@ -39,6 +39,23 @@ def main():
             bad.append((t, p, txt, ref))
     txt, acc = report(stats)
     print(txt)
+    # the calculator's answer check on the engine's own answers
+    import test_check
+    rows, refs = [], []
+    for (t, p, ref, ref_ans), ln in zip(probs, lines):
+        o = from_bytes(ln.replace(b'\x1f', b'\n'))
+        a = o.rsplit('ans: ', 1)[-1] if 'ans: ' in o else ''
+        rows.append((gen.TOPIC_NAMES.index(t), p, a))
+        refs.append(a == ref_ans)
+    res = test_check.run(rows)
+    c = defaultdict(int)
+    for (code, how), right, (ti, p, a) in zip(res, refs, rows):
+        c[(code, right)] += 1
+        if code == 2 and right:
+            print(f"  check false alarm: [{gen.TOPIC_NAMES[ti]}] {p} -> {a} ({how})")
+    print(f"answer check on engine answers: right answers {c[(1, True)]} checked ok, "
+          f"{c[(0, True)]} not checkable, {c[(2, True)]} flagged;  "
+          f"wrong answers {c[(2, False)]} flagged, {c[(0, False)]} not checkable, {c[(1, False)]} passed")
     random.Random(1).shuffle(bad)
     for t, p, o, r in bad[:10]:
         print(f"\n--- [{t}] {p}\nENGINE:\n{o}\nREF:\n{r}")

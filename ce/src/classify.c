@@ -4,7 +4,7 @@
 #include <string.h>
 
 #include "classify.h"
-#include "strip_phrases.h"
+#include "texts.h"
 
 #define NB 1024
 #define NT 27
@@ -97,8 +97,10 @@ static int unknown_words(const char *s) {
             int j = i, known = 0;
             while (s[j] >= 'a' && s[j] <= 'z') j++;
             if (j - i >= 3) {
-                for (k = 0; KNOWN[k]; k++)
-                    if ((int)strlen(KNOWN[k]) == j - i && !strncmp(KNOWN[k], s + i, (size_t)(j - i))) known = 1;
+                for (k = 0; k < TX_KNOWN_N; k++) {
+                    const char *w = tx(TX_KNOWN + k);
+                    if ((int)strlen(w) == j - i && !strncmp(w, s + i, (size_t)(j - i))) known = 1;
+                }
                 if (!known) n++;
             }
             i = j;
@@ -114,9 +116,10 @@ void cls_strip(const char *text, char *out, int outsz) {
     int changed = 1, k;
     while (changed) {
         changed = 0;
-        for (k = 0; STRIP[k]; k++) {
-            size_t n = strlen(STRIP[k]);
-            if (!strncmp(t, STRIP[k], n) && (t[n] == 0 || t[n] == ' ' || t[n] == ':')) {
+        for (k = 0; k < TX_STRIP_N; k++) {
+            const char *w = tx(TX_STRIP + k);
+            size_t n = strlen(w);
+            if (!strncmp(t, w, n) && (t[n] == 0 || t[n] == ' ' || t[n] == ':')) {
                 t += n;
                 while (*t == ' ' || *t == ':') t++;
                 changed = 1;

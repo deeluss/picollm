@@ -12,8 +12,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
-    src = open(os.path.join(HERE, 'ce', 'src', 'main.c'), encoding='utf-8').read()
-    block = src[src.index('topic_hint[PICO_NTOPIC] = {'):]
+    src = open(os.path.join(HERE, 'ce', 'texts', 'texts_src.c'), encoding='utf-8').read()
+    block = src[src.index('T_topic_hint[27] = {'):]
     block = block[:block.index('};')]
     raw = re.findall(r'"((?:[^"\\]|\\.)*)"', block)
     hints = [bytes(h, 'latin-1').decode('unicode_escape').encode('latin-1') for h in raw]

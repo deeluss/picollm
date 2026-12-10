@@ -18,6 +18,10 @@
 
 enum { K_EXACT, K_FLOAT, K_TEXT };
 
+/* functions, by their position in FUNCS */
+enum { F_ASIN, F_ACOS, F_ATAN, F_SQRT, F_MEAN, F_MODE, F_PAIR, F_NCDF, F_SIN, F_COS, F_TAN, F_LOG,
+       F_EXP, F_ABS, F_NCR, F_NPR, F_GCD, F_MED, F_MAX, F_MIN, F_SIG, F_LEN, F_DEC, F_LN, F_SS, F_SX };
+
 typedef struct {
     int32_t n, d;   /* exact coefficient n/d, d > 0 */
     int32_t r;      /* squarefree radicand >= 1 */
@@ -94,10 +98,10 @@ static val mk(int64_t n, int64_t d, int64_t r, int dec) {
     return ex((int32_t)n, (int32_t)d, (int32_t)r, dec);
 }
 
-static float fval(val a) {
-    if (a.k == K_TEXT) undef();
-    if (a.k == K_FLOAT) return a.f;
-    return rfloat(a.n, a.d, a.r);
+static float fval(const val *a) {
+    if (a->k == K_TEXT) undef();
+    if (a->k == K_FLOAT) return a->f;
+    return rfloat(a->n, a->d, a->r);
 }
 
 /* reduced product of two reduced fractions, exact in int64 */
@@ -110,54 +114,54 @@ static void rmul(int64_t an, int64_t ad, int64_t bn, int64_t bd, int64_t *n, int
     if (*n == 0) *d = 1;
 }
 
-static val add(val a, val b, int sign) {
-    int dec = a.dec || b.dec;
-    if (a.k == K_EXACT && b.k == K_EXACT) {
-        if (b.n == 0) return ex(a.n, a.d, a.r, dec);
-        if (a.n == 0) {
-            int64_t nn = (int64_t)b.n * sign;
-            if (fits(nn, b.d)) return ex((int32_t)nn, b.d, b.r, dec);
+static val add(const val *a, const val *b, int sign) {
+    int dec = a->dec || b->dec;
+    if (a->k == K_EXACT && b->k == K_EXACT) {
+        if (b->n == 0) return ex(a->n, a->d, a->r, dec);
+        if (a->n == 0) {
+            int64_t nn = (int64_t)b->n * sign;
+            if (fits(nn, b->d)) return ex((int32_t)nn, b->d, b->r, dec);
             return flv(sign * fval(b), dec);
         }
-        if (a.r == b.r) {
-            int64_t n = (int64_t)a.n * b.d + sign * (int64_t)b.n * a.d;
-            int64_t d = (int64_t)a.d * b.d;
+        if (a->r == b->r) {
+            int64_t n = (int64_t)a->n * b->d + sign * (int64_t)b->n * a->d;
+            int64_t d = (int64_t)a->d * b->d;
             int64_t g = gcd64(n, d);
             if (n == 0) return ex(0, 1, 1, dec);
-            return mk(n / g, d / g, a.r, dec);
+            return mk(n / g, d / g, a->r, dec);
         }
     }
     return flv(fval(a) + sign * fval(b), dec);
 }
 
-static val mul(val a, val b) {
-    int dec = a.dec || b.dec;
-    if (a.k == K_EXACT && b.k == K_EXACT) {
-        int64_t r = (int64_t)a.r * b.r, n, d;
+static val mul(const val *a, const val *b) {
+    int dec = a->dec || b->dec;
+    if (a->k == K_EXACT && b->k == K_EXACT) {
+        int64_t r = (int64_t)a->r * b->r, n, d;
         if (r > RADMAX) return flv(fval(a) * fval(b), dec);
-        rmul(a.n, a.d, b.n, b.d, &n, &d);
+        rmul(a->n, a->d, b->n, b->d, &n, &d);
         return mk(n, d, r, dec);
     }
     return flv(fval(a) * fval(b), dec);
 }
 
-static val divv(val a, val b) {
-    int dec = a.dec || b.dec;
-    if (b.k == K_EXACT && b.n == 0) undef();
-    if (a.k == K_EXACT && b.k == K_EXACT) {
-        int64_t r = (int64_t)a.r * b.r, n, d, g;
-        int64_t bn = b.n, bd = b.d;
+static val divv(const val *a, const val *b) {
+    int dec = a->dec || b->dec;
+    if (b->k == K_EXACT && b->n == 0) undef();
+    if (a->k == K_EXACT && b->k == K_EXACT) {
+        int64_t r = (int64_t)a->r * b->r, n, d, g;
+        int64_t bn = b->n, bd = b->d;
         if (r > RADMAX) return flv(fval(a) / fval(b), dec);
         if (bn < 0) { bn = -bn; bd = -bd; }
-        /* a.c / b.c */
-        rmul(a.n, a.d, bd, bn, &n, &d);
+        /* a->c / b->c */
+        rmul(a->n, a->d, bd, bn, &n, &d);
         if (d < 0) { d = -d; n = -n; }
-        /* ... / b.r */
-        g = gcd64(n, b.r);
+        /* ... / b->r */
+        g = gcd64(n, b->r);
         if (g == 0) g = 1;
         n /= g;
-        if (d > INT64_MAX / (b.r / g)) return flv(fval(a) / fval(b), dec);
-        d *= b.r / g;
+        if (d > INT64_MAX / (b->r / g)) return flv(fval(a) / fval(b), dec);
+        d *= b->r / g;
         return mk(n, d, r, dec);
     }
     {
@@ -167,41 +171,44 @@ static val divv(val a, val b) {
     }
 }
 
-static val vsqrt(val a) {
-    if (a.k == K_EXACT && a.r == 1) {
+static val vsqrt(const val *a) {
+    if (a->k == K_EXACT && a->r == 1) {
         int64_t nn;
-        if (a.n < 0) undef();
-        nn = (int64_t)a.n * a.d;
-        if (nn > RADMAX) return flv(sqrtf(fval(a)), a.dec);
-        return mk(1, a.d, nn, a.dec);
+        if (a->n < 0) undef();
+        nn = (int64_t)a->n * a->d;
+        if (nn > RADMAX) return flv(sqrtf(fval(a)), a->dec);
+        return mk(1, a->d, nn, a->dec);
     }
     {
         float v = fval(a);
         if (v < 0) undef();
-        return flv(sqrtf(v), a.dec);
+        return flv(sqrtf(v), a->dec);
     }
 }
 
-static val vpow(val a, val b) {
-    int dec = a.dec || b.dec;
-    if (b.k == K_EXACT && b.r == 1 && b.d == 1) {
-        int32_t n = b.n;
-        if (a.k == K_EXACT && n <= MAXPOW && n >= -MAXPOW) {
+static val vpow(const val *a, const val *b) {
+    int dec = a->dec || b->dec;
+    if (b->k == K_EXACT && b->r == 1 && b->d == 1) {
+        int32_t n = b->n;
+        if (a->k == K_EXACT && n <= MAXPOW && n >= -MAXPOW) {
             val res, base;
             int32_t m;
-            if (a.n == 0) {
+            if (a->n == 0) {
                 if (n < 0) undef();
                 return ex(n == 0 ? 1 : 0, 1, 1, dec);
             }
             res = ex(1, 1, 1, dec);
-            base = ex(a.n, a.d, a.r, dec);
+            base = ex(a->n, a->d, a->r, dec);
             m = n < 0 ? -n : n;
             while (m) {
-                if (m & 1) res = mul(res, base);
+                if (m & 1) res = mul(&res, &base);
                 m >>= 1;
-                if (m) base = mul(base, base);
+                if (m) base = mul(&base, &base);
             }
-            if (n < 0) res = divv(ex(1, 1, 1, dec), res);
+            if (n < 0) {
+                val one = ex(1, 1, 1, dec);
+                res = divv(&one, &res);
+            }
             return res;
         }
         {
@@ -210,7 +217,7 @@ static val vpow(val a, val b) {
             return flv(powf(x, (float)n), dec);
         }
     }
-    if (b.k == K_EXACT && b.r == 1 && b.n == 1 && b.d == 2) {
+    if (b->k == K_EXACT && b->r == 1 && b->n == 1 && b->d == 2) {
         val r = vsqrt(a);
         r.dec = (uint8_t)dec;
         return r;
@@ -245,33 +252,33 @@ static int sin_exact(int32_t deg, val *out) {
 
 #define DEG2RAD 0.017453292519943295f
 
-static val trig(int which, val a) {   /* 0 sin 1 cos 2 tan */
-    if (a.k == K_EXACT && a.r == 1 && a.d == 1) {
+static val trig(int which, const val *a) {   /* 0 sin 1 cos 2 tan */
+    if (a->k == K_EXACT && a->r == 1 && a->d == 1) {
         val s, c;
-        if (sin_exact(a.n, &s) && sin_exact(a.n + 90, &c)) {
-            if (which == 0) { s.dec = a.dec; return s; }
-            if (which == 1) { c.dec = a.dec; return c; }
+        if (sin_exact(a->n, &s) && sin_exact(a->n + 90, &c)) {
+            if (which == 0) { s.dec = a->dec; return s; }
+            if (which == 1) { c.dec = a->dec; return c; }
             if (c.n == 0) undef();
-            s = divv(s, c);
-            s.dec = a.dec;
+            s = divv(&s, &c);
+            s.dec = a->dec;
             return s;
         }
     }
     {
         float x = fval(a), rad = x * DEG2RAD;
-        if (which == 0) return flv(sinf(rad), a.dec);
-        if (which == 1) return flv(cosf(rad), a.dec);
+        if (which == 0) return flv(sinf(rad), a->dec);
+        if (which == 1) return flv(cosf(rad), a->dec);
         if (fabsf(cosf(rad)) < 1e-6f) undef();
-        return flv(tanf(rad), a.dec);
+        return flv(tanf(rad), a->dec);
     }
 }
 
-static int same(val a, val b) {
-    return a.k == K_EXACT && b.k == K_EXACT && a.n == b.n && a.d == b.d && a.r == b.r;
+static int same(const val *a, const val *b) {
+    return a->k == K_EXACT && b->k == K_EXACT && a->n == b->n && a->d == b->d && a->r == b->r;
 }
 
-static val atrig(int which, val a) {   /* 0 asin 1 acos 2 atan */
-    if (a.k == K_EXACT) {
+static val atrig(int which, const val *a) {   /* 0 asin 1 acos 2 atan */
+    if (a->k == K_EXACT) {
         int lo = which == 0 ? -90 : which == 1 ? 0 : -75;
         int hi = which == 0 ? 90 : which == 1 ? 180 : 75;
         int deg;
@@ -281,33 +288,36 @@ static val atrig(int which, val a) {   /* 0 asin 1 acos 2 atan */
             int bad;
             memcpy(save, undef_jb, sizeof(jmp_buf));
             bad = setjmp(undef_jb);
-            if (!bad) v = trig(which, ex(deg, 1, 1, 0));
+            if (!bad) {
+                val dv = ex(deg, 1, 1, 0);
+                v = trig(which, &dv);
+            }
             memcpy(undef_jb, save, sizeof(jmp_buf));
             if (bad) continue;
-            if (same(v, a)) return ex(deg, 1, 1, a.dec);
+            if (same(&v, a)) return ex(deg, 1, 1, a->dec);
         }
     }
     {
         float x = fval(a), f;
         if (which < 2 && (x < -1 || x > 1)) undef();
         f = which == 0 ? asinf(x) : which == 1 ? acosf(x) : atanf(x);
-        return flv(f * 180.0f / 3.14159265358979f, a.dec);
+        return flv(f * 180.0f / 3.14159265358979f, a->dec);
     }
 }
 
 /* integer k in [-30,30] with base^k == x exactly (both positive rationals) */
-static int ilog(val b, val x, int32_t *k) {
+static int ilog(const val *b, const val *x, int32_t *k) {
     int64_t pn = 1, pd = 1;
     int i;
-    if (b.n <= 0 || (b.n == b.d) || x.n <= 0) return 0;
-    if (x.n == 1 && x.d == 1) { *k = 0; return 1; }
+    if (b->n <= 0 || (b->n == b->d) || x->n <= 0) return 0;
+    if (x->n == 1 && x->d == 1) { *k = 0; return 1; }
     for (i = 1; i <= 30; i++) {
         int64_t n, d;
-        rmul(pn, pd, b.n, b.d, &n, &d);
+        rmul(pn, pd, b->n, b->d, &n, &d);
         if (!fits(n, d)) break;
         pn = n; pd = d;
-        if (pn == x.n && pd == x.d) { *k = i; return 1; }
-        if (pd == x.n && pn == x.d) { *k = -i; return 1; }
+        if (pn == x->n && pd == x->d) { *k = i; return 1; }
+        if (pd == x->n && pn == x->d) { *k = -i; return 1; }
     }
     return 0;
 }
@@ -321,10 +331,10 @@ static val vlog(val *args, int na) {
     dec = b.dec || x.dec;
     if (b.k == K_EXACT && x.k == K_EXACT && b.r == 1 && x.r == 1) {
         int32_t k;
-        if (ilog(b, x, &k)) return ex(k, 1, 1, dec);
+        if (ilog(&b, &x, &k)) return ex(k, 1, 1, dec);
     }
     {
-        float bv = fval(b), xv = fval(x);
+        float bv = fval(&b), xv = fval(&x);
         if (bv <= 0 || bv == 1 || xv <= 0) undef();
         return flv(logf(xv) / logf(bv), dec);
     }
@@ -341,9 +351,9 @@ static float erf_as(float x) {
 
 static float phi(float z) { return 0.5f * (1.0f + erf_as(z / 1.41421356237f)); }
 
-static int32_t need_int(val v) {
-    if (!(v.k == K_EXACT && v.r == 1 && v.d == 1)) undef();
-    return v.n;
+static int32_t need_int(const val *v) {
+    if (!(v->k == K_EXACT && v->r == 1 && v->d == 1)) undef();
+    return v->n;
 }
 
 /* ---- formatting ------------------------------------------------------------ */
@@ -371,7 +381,7 @@ static char *put_frac3(char *p, int fp) {   /* ".xyz" without trailing zeros */
     return p;
 }
 
-static void fmt_float(float x, char *out) {
+void calc_fmt(float x, char *out) {
     char *p = out;
     int neg;
     float a;
@@ -403,23 +413,24 @@ static void fmt_float(float x, char *out) {
     }
 }
 
-static void fmt(val v, char *out) {
+#define fmt_float calc_fmt
+static void fmt(const val *v, char *out) {
     char *p = out;
-    if (v.k == K_TEXT) { strcpy(out, text_res); return; }
-    if (v.k == K_FLOAT) { fmt_float(v.f, out); return; }
-    if (v.dec && !(v.r == 1 && v.d == 1)) { fmt_float(fval(v), out); return; }
-    if (v.r == 1) {
-        p = put_i64(p, v.n);
-        if (v.d != 1) { *p++ = '/'; put_i64(p, v.d); }
+    if (v->k == K_TEXT) { strcpy(out, text_res); return; }
+    if (v->k == K_FLOAT) { fmt_float(v->f, out); return; }
+    if (v->dec && !(v->r == 1 && v->d == 1)) { fmt_float(fval(v), out); return; }
+    if (v->r == 1) {
+        p = put_i64(p, v->n);
+        if (v->d != 1) { *p++ = '/'; put_i64(p, v->d); }
         return;
     }
     {
-        int64_t pn = v.n;
+        int64_t pn = v->n;
         if (pn < 0) { *p++ = '-'; pn = -pn; }
         if (pn != 1) p = put_i64(p, pn);
         *p++ = (char)CH_SQRT;
-        p = put_i64(p, v.r);
-        if (v.d != 1) { *p++ = '/'; put_i64(p, v.d); }
+        p = put_i64(p, v->r);
+        if (v->d != 1) { *p++ = '/'; put_i64(p, v->d); }
     }
 }
 
@@ -446,7 +457,7 @@ static void sortv(val *v, int n) {
     }
 }
 
-static val listfn(const char *name, val *a, int n) {
+static val listfn(int f, val *a, int n) {
     int i, anydec = 0;
     int64_t sn = 0, sd = 1, mn, md;
     for (i = 0; i < n; i++) {
@@ -454,10 +465,10 @@ static val listfn(const char *name, val *a, int n) {
         anydec |= a[i].dec;
     }
     if (n == 0) undef();
-    if (!strcmp(name, "len")) return ex(n, 1, 1, 0);
-    if (!strcmp(name, "max") || !strcmp(name, "min")) {
+    if (f == F_LEN) return ex(n, 1, 1, 0);
+    if (f == F_MAX || f == F_MIN) {
         val best = a[0];
-        int wantmax = name[1] == 'a';
+        int wantmax = f == F_MAX;
         for (i = 1; i < n; i++) {
             int c = cmpv(&a[i], &best);
             if (wantmax ? c > 0 : c < 0) best = a[i];
@@ -468,8 +479,8 @@ static val listfn(const char *name, val *a, int n) {
     for (i = 0; i < n; i++) radd(&sn, &sd, a[i].n, a[i].d, 1);
     /* mean = sum / n */
     rmul(sn, sd, 1, n, &mn, &md);
-    if (!strcmp(name, "mean")) return mk(mn, md, 1, 1);
-    if (!strcmp(name, "med")) {
+    if (f == F_MEAN) return mk(mn, md, 1, 1);
+    if (f == F_MED) {
         static val ys[MAXL];
         memcpy(ys, a, sizeof(val) * n);
         sortv(ys, n);
@@ -481,7 +492,7 @@ static val listfn(const char *name, val *a, int n) {
             return mk(rn, rd, 1, 1);
         }
     }
-    if (!strcmp(name, "mode")) {
+    if (f == F_MODE) {
         static val ys[MAXL];
         static int cnt[MAXL];
         int top = 0, j;
@@ -505,7 +516,7 @@ static val listfn(const char *name, val *a, int n) {
                 val t = ys[i];
                 if (p != text_res) *p++ = ',';
                 t.dec = 1;
-                fmt(t, p);
+                fmt(&t, p);
                 p += strlen(p);
             }
         }
@@ -525,14 +536,17 @@ static val listfn(const char *name, val *a, int n) {
             if (!fits(pn, pd)) undef();
             radd(&qn, &qd, pn, pd, 1);
         }
-        if (!strcmp(name, "ss")) return mk(qn, qd, 1, 1);
-        if (!strcmp(name, "sx") || !strcmp(name, "sig")) {
+        if (f == F_SS) return mk(qn, qd, 1, 1);
+        {
             int64_t vn, vd;
             val r;
-            int den = name[1] == 'x' ? n - 1 : n;
+            int den = f == F_SX ? n - 1 : n;
             if (den < 1) undef();
             rmul(qn, qd, 1, den, &vn, &vd);
-            r = vsqrt(mk(vn, vd, 1, 1));
+            {
+                val m = mk(vn, vd, 1, 1);
+                r = vsqrt(&m);
+            }
             r.dec = 1;
             return r;
         }
@@ -594,37 +608,32 @@ static const char *const FUNCS[] = {
     "max", "min", "sig", "len", "dec", "ln", "ss", "sx", 0
 };
 
-static val call(const char *name, val *a, int n) {
-    if (!strcmp(name, "sqrt")) { if (n != 1) undef(); return vsqrt(a[0]); }
-    if (!strcmp(name, "sin")) return trig(0, a[0]);
-    if (!strcmp(name, "cos")) return trig(1, a[0]);
-    if (!strcmp(name, "tan")) return trig(2, a[0]);
-    if (!strcmp(name, "asin")) return atrig(0, a[0]);
-    if (!strcmp(name, "acos")) return atrig(1, a[0]);
-    if (!strcmp(name, "atan")) return atrig(2, a[0]);
-    if (!strcmp(name, "log")) return vlog(a, n);
-    if (!strcmp(name, "ln")) {
+static val call(int f, val *a, int n) {
+    switch (f) {
+    case F_SQRT: if (n != 1) undef(); return vsqrt(&a[0]);
+    case F_SIN: case F_COS: case F_TAN: return trig(f - F_SIN, &a[0]);
+    case F_ASIN: case F_ACOS: case F_ATAN: return atrig(f - F_ASIN, &a[0]);
+    case F_LOG: return vlog(a, n);
+    case F_LN: {
         float x;
         if (a[0].k == K_EXACT && a[0].r == 1 && a[0].n == 1 && a[0].d == 1) return ex(0, 1, 1, a[0].dec);
-        x = fval(a[0]);
+        x = fval(&a[0]);
         if (x <= 0) undef();
         return flv(logf(x), a[0].dec);
     }
-    if (!strcmp(name, "exp")) {
+    case F_EXP:
         if (a[0].k == K_EXACT && a[0].n == 0) return ex(1, 1, 1, a[0].dec);
-        return flv(expf(fval(a[0])), a[0].dec);
-    }
-    if (!strcmp(name, "abs")) {
+        return flv(expf(fval(&a[0])), a[0].dec);
+    case F_ABS:
         if (a[0].k == K_EXACT) return ex(a[0].n < 0 ? -a[0].n : a[0].n, a[0].d, a[0].r, a[0].dec);
-        return flv(fabsf(fval(a[0])), a[0].dec);
-    }
-    if (!strcmp(name, "ncr") || !strcmp(name, "npr")) {
-        int32_t nn = need_int(a[0]), k = need_int(a[1]), i;
+        return flv(fabsf(fval(&a[0])), a[0].dec);
+    case F_NCR: case F_NPR: {
+        int32_t nn = need_int(&a[0]), k = need_int(&a[1]), i;
         int64_t v = 1;
         float fv = 1;
         int big = 0;
         if (nn < 0 || k < 0 || k > nn || nn > 200) undef();
-        if (name[1] == 'c') {
+        if (f == F_NCR) {
             if (k > nn - k) k = nn - k;
             for (i = 1; i <= k; i++) {
                 if (!big && v > INT64_MAX / (nn - k + i)) big = 1;
@@ -641,9 +650,9 @@ static val call(const char *name, val *a, int n) {
         if (!big && v <= LIM) return mk(v, 1, 1, 0);
         return flv(big ? fv : (float)v, 0);
     }
-    if (!strcmp(name, "gcd")) return ex((int32_t)gcd64(need_int(a[0]), need_int(a[1])), 1, 1, 0);
-    if (!strcmp(name, "pair")) {
-        int32_t s = need_int(a[0]), p = need_int(a[1]), dd, ap;
+    case F_GCD: return ex((int32_t)gcd64(need_int(&a[0]), need_int(&a[1])), 1, 1, 0);
+    case F_PAIR: {
+        int32_t s = need_int(&a[0]), p = need_int(&a[1]), dd, ap;
         val v;
         v.k = K_TEXT;
         if (p > 1000000 || p < -1000000 || s > 1000000 || s < -1000000) undef();
@@ -675,14 +684,10 @@ static val call(const char *name, val *a, int n) {
         strcpy(text_res, "none");
         return v;
     }
-    if (!strcmp(name, "mean") || !strcmp(name, "med") || !strcmp(name, "mode") ||
-        !strcmp(name, "max") || !strcmp(name, "min") || !strcmp(name, "ss") ||
-        !strcmp(name, "sx") || !strcmp(name, "sig") || !strcmp(name, "len"))
-        return listfn(name, a, n);
-    if (!strcmp(name, "dec")) { val v = a[0]; v.dec = 1; return v; }
-    if (!strcmp(name, "ncdf")) return flv(phi(fval(a[1])) - phi(fval(a[0])), 1);
-    undef();
-    return a[0];
+    case F_DEC: a[0].dec = 1; return a[0];
+    case F_NCDF: return flv(phi(fval(&a[1])) - phi(fval(&a[0])), 1);
+    default: return listfn(f, a, n);   /* mean med mode max min ss sx sig len */
+    }
 }
 
 static val number(void) {
@@ -737,11 +742,14 @@ static val primary(void) {
         if (peek() == '(') {
             val *a = pool_get(), r;
             if (args(a, MAXL) != 1) undef();
-            r = vsqrt(a[0]);
+            r = vsqrt(&a[0]);
             pool_top -= MAXL;
             return r;
         }
-        return vsqrt(primary());
+        {
+            val p = primary();
+            return vsqrt(&p);
+        }
     }
     {
         int i;
@@ -752,7 +760,7 @@ static val primary(void) {
                 int n;
                 I += (int)len;
                 n = args(a, MAXL);
-                r = call(FUNCS[i], a, n);
+                r = call(i, a, n);
                 pool_top -= MAXL;
                 return r;
             }
@@ -766,7 +774,7 @@ static val primary(void) {
 static val postfix(void) {
     val v = primary();
     while (eat('!')) {
-        int32_t n = need_int(v), i;
+        int32_t n = need_int(&v), i;
         int64_t f = 1;
         if (n < 0 || n > 20) undef();
         for (i = 2; i <= n; i++) f *= i;
@@ -777,7 +785,10 @@ static val postfix(void) {
 
 static val power(void) {
     val v = postfix();
-    if (eat('^')) v = vpow(v, unary());
+    if (eat('^')) {
+        val e = unary();
+        v = vpow(&v, &e);
+    }
     return v;
 }
 
@@ -785,7 +796,7 @@ static val unary(void) {
     if (eat('-')) {
         val v = unary();
         if (v.k == K_EXACT) return ex(-v.n, v.d, v.r, v.dec);
-        return flv(-fval(v), v.dec);
+        return flv(-fval(&v), v.dec);
     }
     if (eat('+')) return unary();
     return power();
@@ -794,9 +805,10 @@ static val unary(void) {
 static val term(void) {
     val v = unary();
     for (;;) {
-        if (eat('*')) v = mul(v, unary());
-        else if (eat('/')) v = divv(v, unary());
-        else if (peek() == CH_SQRT || peek() == CH_PI || peek() == '(') v = mul(v, power());
+        val t;
+        if (eat('*')) { t = unary(); v = mul(&v, &t); }
+        else if (eat('/')) { t = unary(); v = divv(&v, &t); }
+        else if (peek() == CH_SQRT || peek() == CH_PI || peek() == '(') { t = power(); v = mul(&v, &t); }
         else return v;
     }
 }
@@ -804,8 +816,9 @@ static val term(void) {
 static val expr(void) {
     val v = term();
     for (;;) {
-        if (eat('+')) v = add(v, term(), 1);
-        else if (eat('-')) v = add(v, term(), -1);
+        val t;
+        if (eat('+')) { t = term(); v = add(&v, &t, 1); }
+        else if (eat('-')) { t = term(); v = add(&v, &t, -1); }
         else return v;
     }
 }
@@ -846,6 +859,13 @@ static void prompt_list(const char *s) {
     }
 }
 
+int calc_nums(const char *s, float *out, int max) {
+    int i;
+    prompt_list(s);
+    for (i = 0; i < nL && i < max; i++) out[i] = fval(&Lst[i]);
+    return i;
+}
+
 void calc_eval(const char *e, const char *prompt, char *out, int outsz) {
     char buf[64];
     (void)outsz;
@@ -860,7 +880,7 @@ void calc_eval(const char *e, const char *prompt, char *out, int outsz) {
     {
         val v = expr();
         if (S[I] != 0) undef();
-        fmt(v, buf);
+        fmt(&v, buf);
     }
     strncpy(out, buf, (size_t)outsz - 1);
     out[outsz - 1] = 0;

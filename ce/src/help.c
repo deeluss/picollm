@@ -4,6 +4,8 @@
 #include <string.h>
 
 #include "keys.h"
+#include "texts.h"
+#include "misc.h"
 #include "ui.h"
 
 typedef struct {
@@ -47,40 +49,18 @@ static void rows(const row_t *r, int n) {
     }
 }
 
-static const row_t typing[] = {
-    {"=", "sto\x89", 0, 0},
-    {"x", "X,T,\x81,n", 0, 0},
-    {"a to z", "alpha", "key", 0},
-    {"space", "alpha", "0", 0},
-    {"< > \x87 \x88 | !", "math", 0, "picker"},
-    {"delete", "del", 0, 0},
-};
+static row_t typing[6];
 
-static const row_t mathkeys[] = {
-    {"^2", "x^2", 0, 0},
-    {"\x83(  root", "2nd", "x^2", 0},
-    {"\x80  pi", "2nd", "^", 0},
-    {"\x84  degrees", "2nd", "apps", 0},
-    {"sin( cos( tan(", "sin", 0, "etc."},
-    {"asin( acos(", "2nd", "sin", "etc."},
-};
+static row_t mathkeys[6];
 
-static const row_t graphkeys[] = {
-    {"move around", "arrows", 0, 0},
-    {"zoom in", "zoom", 0, "IN"},
-    {"zoom out", "window", 0, "OUT"},
-    {"reset view", "y=", 0, "FIT"},
-    {"follow a curve", "trace", 0, G_UP G_DOWN " swap"},
-    {"go back", "graph", 0, "or clear"},
-};
+static row_t graphkeys[6];
 
 static void page_buttons(void) {
     static const char *const labs[5] = {"SEND", "EXAMPLE", "", "HELP", "BACK"};
     static const char *const keys[5] = {"y=", "window", "zoom", "trace", "graph"};
     int i;
-    section("Buttons", "bottom of the screen");
-    ui_text("Each button sits right above a", 12, 46, C_INK);
-    ui_text("real key and names it:", 12, 58, C_INK);
+    section("Buttons", M_BOTTOM_OF_SCREEN);
+    ui_lines(TX_BTN_TOP, 2, 12, 46, 12, C_INK);
     for (i = 0; i < 5; i++) {
         int x = 8 + 62 * i, mid = x + 29;
         if (labs[i][0]) {
@@ -93,18 +73,36 @@ static void page_buttons(void) {
     }
     gfx_SetColor(C_PANEL);
     gfx_FillRectangle_NoClip(4, 138, 312, 66);
-    ui_bold("Or use the arrows:", 12, 144, C_INK);
-    ui_text(G_DOWN " from the last item enters the row", 12, 158, C_INK);
-    ui_text("\x89 moves along it, enter presses it", 12, 171, C_INK);
-    ui_text(G_UP " leaves the row", 12, 184, C_INK);
+    ui_bold(M_USE_ARROWS, 12, 144, C_INK);
+    ui_lines(TX_BTN_BOTTOM, 3, 12, 158, 13, C_INK);
+}
+
+/* every letter and the key it is printed above (green on the calculator) */
+static void page_letters(void) {
+    static const char *keyname[27];
+    tx_fill(keyname, TX_H_LETTERS, 27);
+    int i;
+    section("Letters", M_LETTERS_SUB);
+    for (i = 0; i < 27; i++) {
+        int col = i / 9, row = i % 9, x = 8 + col * 104, y = 44 + row * 17;
+        char l[2];
+        l[0] = i < 26 ? (char)('a' + i) : '_';
+        l[1] = 0;
+        if (row % 2 == 0) {
+            gfx_SetColor(C_PANEL);
+            gfx_FillRectangle_NoClip(x - 2, y - 3, 100, 17);
+        }
+        ui_bold(i < 26 ? l : "spc", x + 4, y + 1, C_INK);
+        cap(keyname[i], x + 34, y - 2);
+    }
 }
 
 static void page_any(void) {
-    static const char *const ex[] = {"derivative of 3x^4", "factor x^2+5x+6", "solve 2x+5<13",
-                                     "distance between (1,2),(4,6)", "mean of 2,4,4,5,7"};
+    static const char *ex[5];
+    tx_fill(ex, TX_H_EX, 5);
     int i;
     section("Ask anything", "home, item 1");
-    ui_text("Type a question your own way:", 12, 46, C_INK);
+    ui_text(M_TYPE_YOUR_WAY, 12, 46, C_INK);
     for (i = 0; i < 5; i++) {
         int y = 62 + i * 18;
         if (i % 2 == 0) {
@@ -114,13 +112,16 @@ static void page_any(void) {
         ui_bold(">", 14, y, C_DIM);
         ui_bold(ex[i], 30, y, C_INK);
     }
-    ui_text("picoLLM shows its 3 best topic", 12, 160, C_INK);
-    ui_text("guesses. Pick one, press SOLVE.", 12, 172, C_INK);
-    ui_text("Alpha lock: SET on the home screen.", 12, 190, C_DIM);
+    ui_lines(TX_ANY_BOTTOM, 2, 12, 160, 12, C_INK);
+    ui_text(M_ALPHA_LOCK_TIP, 12, 190, C_DIM);
 }
 
 void help_screen(void) {
-    static const char *const names[5] = {"typing", "math keys", "buttons", "graph", "ask"};
+    static const char *names[6];
+    tx_fill(names, TX_H_NAMES, 6);
+    tx_fill((const char **)typing, TX_H_TYPING, 24);
+    tx_fill((const char **)mathkeys, TX_H_MATHKEYS, 24);
+    tx_fill((const char **)graphkeys, TX_H_GRAPHKEYS, 24);
     int page = 0;
     ui_focus_clear();
     for (;;) {
@@ -129,27 +130,28 @@ void help_screen(void) {
         char right[20];
         right[0] = (char)('1' + page);
         right[1] = '/';
-        right[2] = '5';
+        right[2] = '6';
         right[3] = ' ';
         strcpy(right + 4, names[page]);
         ui_title("HELP", right);
         switch (page) {
-            case 0: section("Typing", "what you get / key"); rows(typing, 6); break;
-            case 1: section("Math keys", "what you get / key"); rows(mathkeys, 6); break;
+            case 0: section("Typing", M_WHAT_KEY); rows(typing, 6); break;
+            case 1: section("Math keys", M_WHAT_KEY); rows(mathkeys, 6); break;
             case 2: page_buttons(); break;
-            case 3: section("Graph", "after an answer, GRAPH"); rows(graphkeys, 6); break;
+            case 3: section("Graph", M_AFTER_ANSWER); rows(graphkeys, 6); break;
             case 4: page_any(); break;
+            case 5: page_letters(); break;
         }
         /* page dots */
-        for (i = 0; i < 5; i++) {
+        for (i = 0; i < 6; i++) {
             gfx_SetColor(i == page ? C_INK : C_FAINT);
-            gfx_FillRectangle_NoClip(140 + i * 10, 205, 6, 4);
+            gfx_FillRectangle_NoClip(132 + i * 10, 205, 6, 4);
         }
         ui_softkeys("PREV", "NEXT", 0, 0, "BACK");
         k = ui_wait_key();
         r = ui_soft_handle(k);
         if (r == 4 || k == sk_Clear || k == sk_Mode) return;
-        if (r == 0 || k == sk_Left || k == sk_Up) page = (page + 4) % 5;
-        if (r == 1 || k == sk_Right || k == sk_Down || k == sk_Enter) page = (page + 1) % 5;
+        if (r == 0 || k == sk_Left || k == sk_Up) page = (page + 5) % 6;
+        if (r == 1 || k == sk_Right || k == sk_Down || k == sk_Enter) page = (page + 1) % 6;
     }
 }

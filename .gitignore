@@ -16,3 +16,13 @@ ckpt/*
 !ckpt/train.log
 # third-party binary: download from CE-Programming/libraries
 release/clibs.8xg
+!ckpt/pico_ft.pt
+!ckpt/train_ft.log
+data_ft/
+out_old/
+host/sim/shots/
+host/sim/*.exe
+host/sim/*.obj
+host/sim/build0.bat
+*.var
+dist/

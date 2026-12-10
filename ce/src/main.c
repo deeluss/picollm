@@ -10,77 +10,65 @@
 #include <time.h>
 
 #include "charset.h"
+#include "check.h"
 #include "classify.h"
 #include "engine.h"
+#include "formulas.h"
 #include "graph.h"
+#include "gspec.h"
 #include "input.h"
 #include "keys.h"
+#include "steps.h"
+#include "texts.h"
+#include "misc.h"
 #include "ui.h"
 
 #define ANY -1   /* "Ask anything" pseudo-topic */
 
 /* ---- topics -------------------------------------------------------------------------- */
-static const char *const groups[6] = {"Ask anything", "Algebra", "Geometry", "Precalc & Trig",
-                                      "Calculus", "Statistics"};
-static const char *const group_caps[6] = {"", "ALGEBRA", "GEOMETRY", "PRECALC", "CALCULUS", "STATS"};
+static const char *groups[7];
+static const char *const group_icons[7] = {G_I_ASK, "x", G_I_GEO, G_I_WAVE, G_INT, G_I_STAT, G_I_LIST};
+static const char *group_subs[7];
+static const char *group_caps[6];
 static const uint8_t group_first[6] = {0, 9, 15, 20, 24, 27};
-static const char *const topic_name[PICO_NTOPIC] = {
-    "Linear equations", "Inequalities", "Systems (2 eq)", "Slope & lines", "Expand",
-    "Factoring", "Quadratics", "Exponents & logs", "Functions",
-    "Pythagorean thm", "Area & perimeter", "Volume & surface", "Distance & midpt",
-    "Angles & polygons", "Similar figures",
-    "Right-tri trig", "Unit circle", "Sequences", "Law sin/cos", "Vectors",
-    "Limits", "Derivatives", "Integrals", "Tangent lines",
-    "Mean/median/mode", "Std dev & z", "Probability",
-};
-static const char *const topic_hint[PICO_NTOPIC] = {
-    "3x-7=11", "2x+5<13", "2x+y=7,x-y=2", "(1,2),(3,8)", "(x+3)(x-5)",
-    "x^2+5x+6", "x^2-5x+6=0", "2^x=32", "f(x)=2x+1,f(3)",
-    "a=3,b=4", "circle r=5", "cylinder r=2,h=5", "(1,2),(4,6)",
-    "triangle 50,60", "3/5=x/20",
-    "a=30,hyp=10,opp=?", "cos(135)", "2,5,8,a20", "a=5,b=7,c=60\x84,find side c", "|(3,4)|",
-    "x=2,(x^2-4)/(x-2)", "3x^4-2x^2+5x", "3x^2+2x,0,2", "x^2-3x,x=2",
-    "2,4,4,5,7", "x=85,mean=70,sd=10", "ncr 10,3",
-};
-static const char *const any_examples[] = {
-    "derivative of 3x^4-2x^2", "factor x^2+5x+6", "solve 2x+5<13", "area of circle r=5",
-    "distance between (1,2),(4,6)", "integrate 3x^2+2x,0,2", "mean of 2,4,4,5,7", "sin(30)",
-};
+static const char *topic_name[PICO_NTOPIC];
+static const char *topic_hint[PICO_NTOPIC];
+static const char *any_examples[8];
 #define N_ANY_EX 8
 
 static int have_classifier;
 static unsigned long last_tenths;     /* seconds per token of the last solve, x10 */
 
-/* ---- generic numbered list --------------------------------------------------------------- */
+/* ---- lists: rows with an icon (or number) badge, a subtitle, and an example card ---------- */
 /* returns item index, or -1 back, or 100+slot for other buttons */
-static int list_menu(const char *left, const char *right, const char *const *items, int n, int sel,
-                     const char *const *hints, const char *b2, const char *b3, const char *b4,
-                     const char *back) {
+int list_menu(const char *left, const char *right, const char *const *items, int n, int sel,
+              const char *const *icons, const char *const *subs, const char *const *hints,
+              const char *b2, const char *b3, const char *b4, const char *back) {
     static const uint8_t nums[9] = {sk_1, sk_2, sk_3, sk_4, sk_5, sk_6, sk_7, sk_8, sk_9};
-    int step = n > 6 ? 16 : 22;
+    int area = hints ? 156 : 180, step = area / n > 26 ? 26 : area / n;
     ui_focus_clear();
     for (;;) {
         int i, r;
         uint8_t k;
         ui_title(left, right);
+        if (!left) ui_status();
         for (i = 0; i < n; i++) {
-            char line[24];
-            int y = 34 + i * step;
-            line[0] = (char)('1' + i);
-            line[1] = ' ';
-            line[2] = ' ';
-            strcpy(line + 3, items[i]);
-            if (i == sel && ui_focused() < 0) {
-                gfx_SetColor(C_INK);
-                gfx_FillRectangle_NoClip(6, y - 4, 308, step - 4 > 14 ? 17 : 14);
-                ui_bold(line, 14, y, C_LCD);
-            } else {
-                ui_text(line, 14, y, i == sel ? C_ACCENT : C_INK);
-            }
+            int y = 27 + i * step, h = step - 2, bs = h >= 20 ? 20 : 14, ty = y + (h - 8) / 2;
+            int on = i == sel && ui_focused() < 0;
+            char num[2];
+            num[0] = (char)('1' + i);
+            num[1] = 0;
+            if (on) ui_card(4, y, 312, h, C_INK, C_INK);
+            else if (h >= 20) ui_card(4, y, 312, h, C_PANEL, C_PANEL);
+            ui_badge(9, y + (h - bs) / 2, bs, icons ? icons[i] : num, on ? C_ACCENT : C_INK, C_LCD);
+            ui_bold(items[i], 9 + bs + 8, ty, on ? C_LCD : C_INK);
+            if (subs) ui_text(subs[i], 308 - ui_w(subs[i]), ty, on ? C_FAINT : C_DIM);
+            else if (on) ui_bold(G_TRI, 300, ty, C_LCD);
         }
         if (hints) {
-            ui_text("e.g.", 14, 192, C_DIM);
-            ui_bold(hints[sel], 54, 192, C_INK);
+            ui_card(4, 186, 312, 21, C_WHITE, C_FAINT);
+            ui_text("e.g.", 12, 193, C_DIM);
+            ui_bold(hints[sel], 52, 193, C_INK);
         }
         ui_softkeys("OPEN", b2, b3, b4, back);
         k = ui_wait_key();
@@ -108,11 +96,8 @@ static int list_menu(const char *left, const char *right, const char *const *ite
 void help_screen(void);   /* help.c */
 
 static void info_screen(void) {
-    static const char *const rows[][2] = {
-        {"parameters", "492,672"}, {"layers", "4 x 128 wide"}, {"attention", "4 heads, 1 kv"},
-        {"vocabulary", "256 tokens"}, {"context", "256 tokens"}, {"weights", "int8, 506 KB"},
-        {"topics", "27 + Ask anything"}, {"PC test", "2,698 / 2,700"},
-    };
+    static const char *rows[8][2];
+    tx_fill(&rows[0][0], TX_INFO, 16);
     int i, y = 32;
     char b[24];
     ui_title("INFO", "the model");
@@ -128,7 +113,7 @@ static void info_screen(void) {
         strcat(b, " s/token");
         ui_bold(b, 130, y, C_INK);
     } else {
-        ui_text("solve something!", 130, y, C_DIM);
+        ui_text(M_SOLVE_SOMETHING, 130, y, C_DIM);
     }
     ui_focus_clear();
     ui_softkeys(0, 0, 0, 0, "BACK");
@@ -168,19 +153,15 @@ static void settings_screen(void) {
         gfx_SetColor(C_INK);
         gfx_FillRectangle_NoClip(6, 34, 308, 44);
         ui_bold("1  Alpha lock", 14, 40, C_LCD);
-        ui_text("type letters first", 38, 56, C_FAINT);
+        ui_text(M_TYPE_LETTERS, 38, 56, C_FAINT);
         /* the switch */
         gfx_SetColor(C_LCD);
         gfx_FillRectangle_NoClip(246, 42, 56, 20);
         gfx_SetColor(set_alpha_lock ? C_ACCENT : C_DIM);
         gfx_FillRectangle_NoClip(set_alpha_lock ? 276 : 248, 44, 24, 16);
         ui_bold(set_alpha_lock ? "ON" : "OFF", set_alpha_lock ? 252 : 274, 48, C_INK);
-        ui_text("When ON, the keys type letters as", 12, 96, C_DIM);
-        ui_text("soon as you start, and alpha", 12, 108, C_DIM);
-        ui_text("switches between ABC and 123.", 12, 120, C_DIM);
-        ui_text("The title bar shows which is on.", 12, 132, C_DIM);
-        ui_text("When OFF: alpha = one letter,", 12, 152, C_DIM);
-        ui_text("2nd alpha = lock (like the TI).", 12, 164, C_DIM);
+        ui_lines(TX_SET_ON, 4, 12, 96, 12, C_DIM);
+        ui_lines(TX_SET_OFF, 2, 12, 152, 12, C_DIM);
         ui_softkeys("SWITCH", 0, 0, 0, "BACK");
         k = ui_wait_key();
         r = ui_soft_handle(k);
@@ -264,7 +245,8 @@ static void draw_ask(int topic, const keystate *ks) {
         strcat(cnt, "/105");
         ui_text(cnt, 311 - ui_w(cnt), 7, C_FAINT);
     }
-    ui_bold(">", 10, y, C_INK);
+    ui_card(4, 27, 312, 52, C_WHITE, C_INK);
+    ui_bold(">", 10, y, C_ACCENT);
     for (i = 0; i <= in_len; i++) {
         int cur = i == in_cur && ui_focused() < 0;
         if (cur) {
@@ -279,11 +261,11 @@ static void draw_ask(int topic, const keystate *ks) {
         x += 8;
         if ((i + 1) % IN_COLS == 0) { x = IN_X0; y += 14; }
     }
-    gfx_SetColor(C_FAINT);
-    gfx_FillRectangle_NoClip(10, 168, 300, 1);
-    ui_text(topic == ANY ? "anything" : topic_name[topic], 14, 176, C_DIM);
-    ui_text("e.g.", 14, 192, C_DIM);
-    ui_bold(topic == ANY ? any_examples[any_ex] : topic_hint[topic], 54, 192, C_INK);
+    ui_text("topic", 12, 88, C_DIM);
+    ui_bold(topic == ANY ? M_WILL_GUESS : topic_name[topic], 60, 88, C_ACCENT);
+    ui_card(4, 186, 312, 21, C_WHITE, C_FAINT);
+    ui_text("e.g.", 12, 193, C_DIM);
+    ui_bold(topic == ANY ? any_examples[any_ex] : topic_hint[topic], 52, 193, C_INK);
     ui_softkeys("SEND", "EXAMPLE", 0, "HELP", "BACK");
 }
 
@@ -429,6 +411,7 @@ static void newline(void) {
 }
 
 static void put_char(char c, uint8_t color) {
+    steps_add(c, color);
     memmove(tail, tail + 1, 4);
     tail[4] = c;
     if (in_ans) {
@@ -544,6 +527,9 @@ static int on_event(int ev, const char *text, int n, int aux) {
     return 0;
 }
 
+static int ck_code;
+static char ck_how[48];
+
 static void draw_answer_box(void) {
     int scale, w, h, lines, i;
     ans[ans_len] = 0;
@@ -562,15 +548,19 @@ static void draw_answer_box(void) {
         gfx_SetTextScale(2, 2);
         ui_bold(ans, TX0 + 8, cy + 4, C_INK);
         gfx_SetTextScale(1, 1);
-        return;
+    } else {
+        for (i = 0; i < lines; i++) {
+            char part[36];
+            int len = ans_len - i * 35 < 35 ? ans_len - i * 35 : 35;
+            memcpy(part, ans + i * 35, (size_t)len);
+            part[len] = 0;
+            ui_bold(part, TX0 + 8, cy + 4 + i * 12, C_INK);
+        }
     }
-    for (i = 0; i < lines; i++) {
-        char part[36];
-        int len = ans_len - i * 35 < 35 ? ans_len - i * 35 : 35;
-        memcpy(part, ans + i * 35, (size_t)len);
-        part[len] = 0;
-        ui_bold(part, TX0 + 8, cy + 4 + i * 12, C_INK);
-    }
+    /* the answer check, under the box */
+    cy += h + 4;
+    scroll_if_needed(26);
+    steps_check_line(TX0, cy + 3, ck_code, ck_how);
 }
 
 static void prompt_line(int y, uint8_t color) {
@@ -583,7 +573,20 @@ static void prompt_line(int y, uint8_t color) {
 }
 
 static void answer_buttons(int can_graph) {
-    ui_softkeys("NEW", "EDIT", "MENU", 0, can_graph ? "GRAPH" : 0);
+    ui_softkeys("NEW", "EDIT", "MENU", steps_count() ? "STEPS" : 0, can_graph ? "GRAPH" : 0);
+}
+
+/* back from STEPS or GRAPH: a summary instead of re-running */
+static void answer_summary(int topic, int can_graph) {
+    ui_title("ANSWER", 0);
+    ui_title_right(topic_name[topic]);
+    prompt_line(27, C_DIM);
+    draw_stats();
+    steps_answer_card(68, ans, ck_code, ck_how);
+    ui_text(M_HINT_STEPS, 12, 168, C_DIM);
+    if (can_graph) ui_text(M_HINT_GRAPH, 12, 182, C_DIM);
+    answer_buttons(can_graph);
+    ui_focus_first();
 }
 
 /* returns 0 new problem, 1 edit, 2 menu */
@@ -592,13 +595,16 @@ static int solve_screen(int topic) {
     ui_title("THINKING", 0);
     ui_title_right(topic_name[topic]);
     prompt_line(27, C_DIM);
-    ui_text("reading the problem", 84, 92, C_DIM);
+    ui_text(M_READING, 84, 92, C_DIM);
     ui_focus_clear();
     ui_softkeys("STOP", 0, 0, 0, 0);
     cx = TX0;
     cy = TY0;
     ntok = ncalls = stopped = in_ans = ans_len = cursor_on = nspark = 0;
     memset(tail, 0, sizeof tail);
+    steps_reset();
+    ck_code = CK_SKIP;
+    ck_how[0] = 0;
     t_start = t_gen = t_last = clock();
     pico_generate((uint8_t)topic, solve_text, on_event);
     if (cursor_on) cursor(0);
@@ -611,6 +617,9 @@ static int solve_screen(int topic) {
         if (per10) last_tenths = per10;
     }
     if (!stopped) {
+        ans[ans_len] = 0;
+        ck_code = chk_answer(topic, solve_text, ans, ck_how);
+        if (ck_code == CK_SKIP && !ck_how[0] && g_wordy(solve_text)) strcpy(ck_how, M_WORD_PROBLEM);
         draw_answer_box();
         can_graph = graph_available(topic, solve_text, ans);
     }
@@ -622,19 +631,13 @@ static int solve_screen(int topic) {
         if (r == 0) return 0;
         if (r == 1) return 1;
         if (r == 2 || k == sk_Clear || k == sk_Mode) return 2;
+        if (r == 3 && !stopped && steps_count()) {
+            steps_show(solve_text, topic_name[topic], ans, ck_code, ck_how);
+            answer_summary(topic, can_graph);
+        }
         if (r == 4 && can_graph) {
             graph_show(topic, solve_text, ans, topic_name[topic]);
-            /* back from the graph: a short summary instead of re-running */
-            ui_title("ANSWER", 0);
-            ui_title_right(topic_name[topic]);
-            prompt_line(27, C_DIM);
-            draw_stats();
-            cx = TX0;
-            cy = TY0 + 8;
-            draw_answer_box();
-            ui_text("EDIT, then SEND, to see the steps", 14, cy + 34, C_DIM);
-            answer_buttons(can_graph);
-            ui_focus_first();
+            answer_summary(topic, can_graph);
         }
         if (r == UI_LEAVE) ui_focus_first();
     }
@@ -661,6 +664,13 @@ static int load_model(void) {
         name[5] = (char)('0' + i);
         if (!(chunks[i] = appvar(name))) return -1;
     }
+    if (tx_init(appvar("PICOT"))) return -1;
+    tx_fill(groups, TX_GROUPS, 7);
+    tx_fill(group_subs, TX_GROUP_SUBS, 7);
+    tx_fill(group_caps, TX_GROUP_CAPS, 6);
+    tx_fill(topic_name, TX_TOPIC_NAME, PICO_NTOPIC);
+    tx_fill(topic_hint, TX_TOPIC_HINT, PICO_NTOPIC);
+    tx_fill(any_examples, TX_ANY_EX, 8);
     have_classifier = cls_init(appvar("PICOC")) == 0;
     /* KV cache lives in the unused second half of VRAM (8bpp mode) */
     return pico_init(meta, chunks, (uint8_t *)gfx_vram + 320 * 240);
@@ -717,18 +727,19 @@ int main(void) {
     settings_load();
     splash();
     if (load_model() != 0) {
-        message("ERROR", "Model not found", "Send these AppVars to Archive:", "PICOM PICOW0-PICOW7 PICOC");
+        message("ERROR", "Model not found", "Send these AppVars to Archive:", "PICOM PICOW0-7 PICOC PICOT");
         gfx_End();
         return 0;
     }
     ui_wait_key();
     for (;;) {
-        int r = list_menu(0, "HOME", groups, 6, g, 0, "HELP", "INFO", "SET", "QUIT");
+        int r = list_menu(0, 0, groups, 7, g, group_icons, group_subs, 0, "HELP", "INFO", "SET", "QUIT");
         if (r < 0) break;
         if (r == 101) { help_screen(); continue; }
         if (r == 102) { info_screen(); continue; }
         if (r == 103) { settings_screen(); continue; }
         g = r;
+        if (g == 6) { formulas_screen(); continue; }
         if (g == 0) {
             if (!have_classifier) {
                 message("ASK ANYTHING", "PICOC not found", "Send PICOC.8xv to Archive to", "use Ask anything.");
@@ -740,7 +751,7 @@ int main(void) {
         t = 0;
         for (;;) {
             int first = group_first[g - 1], n = group_first[g] - first;
-            r = list_menu(group_caps[g], "TOPIC", topic_name + first, n, t, topic_hint + first,
+            r = list_menu(group_caps[g], "pick a topic", topic_name + first, n, t, 0, 0, topic_hint + first,
                           "HELP", 0, 0, "BACK");
             if (r < 0) break;
             if (r == 101) { help_screen(); continue; }

@@ -24,6 +24,33 @@ void key_reset(keystate *ks, int lock_pref) {
     ks->mode = ks->base;
 }
 
+typedef struct {
+    uint8_t key;
+    const char *text;
+} kt_t;
+
+/* 2nd + key */
+static const kt_t second[] = {
+    {sk_Square, "\x83("}, {sk_Power, "\x80"}, {sk_Sin, "asin("}, {sk_Cos, "acos("}, {sk_Tan, "atan("},
+    {sk_Ln, "e^("}, {sk_Log, "10^("}, {sk_Div, "e"}, {sk_Apps, "\x84"}, {0, 0}};
+
+/* plain keys (math opens the symbol picker instead) */
+static const kt_t plain[] = {
+    {sk_0, "0"}, {sk_1, "1"}, {sk_2, "2"}, {sk_3, "3"}, {sk_4, "4"}, {sk_5, "5"}, {sk_6, "6"}, {sk_7, "7"},
+    {sk_8, "8"}, {sk_9, "9"}, {sk_DecPnt, "."}, {sk_Chs, "-"}, {sk_Sub, "-"}, {sk_Add, "+"}, {sk_Mul, "*"},
+    {sk_Div, "/"}, {sk_Power, "^"}, {sk_Square, "^2"}, {sk_LParen, "("}, {sk_RParen, ")"}, {sk_Comma, ","},
+    {sk_GraphVar, "x"}, {sk_Store, "="}, {sk_Recip, "!"}, {sk_Sin, "sin("}, {sk_Cos, "cos("},
+    {sk_Tan, "tan("}, {sk_Log, "log("}, {sk_Ln, "ln("}, {0, 0}};
+
+/* alpha + key, besides the letters */
+static const kt_t alpha_extra[] = {{sk_0, " "}, {sk_DecPnt, ":"}, {sk_Chs, "?"}, {sk_3, "\x81"}, {0, 0}};
+
+static const char *find(const kt_t *t, uint8_t k) {
+    for (; t->key; t++)
+        if (t->key == k) return t->text;
+    return 0;
+}
+
 int key_text(uint8_t k, keystate *ks, const char **text) {
     int i;
     *text = 0;
@@ -46,59 +73,17 @@ int key_text(uint8_t k, keystate *ks, const char **text) {
     if (ks->mode == M_ALPHA || ks->mode == M_LOCK) {
         for (i = 0; i < 26; i++)
             if (k == alpha_keys[i]) *text = letters[i];
-        if (k == sk_0) *text = " ";
-        if (k == sk_DecPnt) *text = ":";
-        if (k == sk_Chs) *text = "?";
-        if (k == sk_3) *text = "\x81";   /* theta */
+        if (!*text) *text = find(alpha_extra, k);
         if (ks->mode == M_ALPHA && *text) ks->mode = ks->base;
         return *text ? K_TEXT : K_NONE;
     }
     if (ks->mode == M_2ND) {
         ks->mode = ks->base;
-        switch (k) {
-            case sk_Square: *text = "\x83("; break;
-            case sk_Power: *text = "\x80"; break;
-            case sk_Sin: *text = "asin("; break;
-            case sk_Cos: *text = "acos("; break;
-            case sk_Tan: *text = "atan("; break;
-            case sk_Ln: *text = "e^("; break;
-            case sk_Log: *text = "10^("; break;
-            case sk_Div: *text = "e"; break;
-            case sk_Apps: *text = "\x84"; break;
-            case sk_Math: return K_SYMBOLS_CMP;
-        }
+        if (k == sk_Math) return K_SYMBOLS_CMP;
+        *text = find(second, k);
         return *text ? K_TEXT : K_NONE;
     }
-    switch (k) {
-        case sk_0: *text = "0"; break;
-        case sk_1: *text = "1"; break;
-        case sk_2: *text = "2"; break;
-        case sk_3: *text = "3"; break;
-        case sk_4: *text = "4"; break;
-        case sk_5: *text = "5"; break;
-        case sk_6: *text = "6"; break;
-        case sk_7: *text = "7"; break;
-        case sk_8: *text = "8"; break;
-        case sk_9: *text = "9"; break;
-        case sk_DecPnt: *text = "."; break;
-        case sk_Chs: case sk_Sub: *text = "-"; break;
-        case sk_Add: *text = "+"; break;
-        case sk_Mul: *text = "*"; break;
-        case sk_Div: *text = "/"; break;
-        case sk_Power: *text = "^"; break;
-        case sk_Square: *text = "^2"; break;
-        case sk_LParen: *text = "("; break;
-        case sk_RParen: *text = ")"; break;
-        case sk_Comma: *text = ","; break;
-        case sk_GraphVar: *text = "x"; break;
-        case sk_Store: *text = "="; break;
-        case sk_Recip: *text = "!"; break;
-        case sk_Sin: *text = "sin("; break;
-        case sk_Cos: *text = "cos("; break;
-        case sk_Tan: *text = "tan("; break;
-        case sk_Log: *text = "log("; break;
-        case sk_Ln: *text = "ln("; break;
-        case sk_Math: return K_SYMBOLS;
-    }
+    if (k == sk_Math) return K_SYMBOLS;
+    *text = find(plain, k);
     return *text ? K_TEXT : K_NONE;
 }

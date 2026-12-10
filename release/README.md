@@ -1,163 +1,18 @@
-# picoLLM
+# picoLLM calculator files
 
-A ~490K-parameter transformer that solves grade 9–12 math problems step by step,
-running entirely on a **TI-84 Plus CE** (48 MHz eZ80, 150 KB of RAM): no internet, no PC.
+Send **all 14 files** in this folder (except `logo_preview.png`) to the calculator's **Archive**
+with TI Connect CE, plus the free CE C libraries (`clibs.8xg`).
 
-* **27 topics** across Algebra, Geometry, Precalc & Trig, Calculus and Statistics, plus
-  **Ask anything** (type a question your own way; a small classifier picks the topic).
-* **Exact math tool:** the model writes `«expr»` and the calculator evaluates it with exact
-  fractions, radicals and special-angle trig.
-* **Built-in grapher** for equations, inequalities, systems, parabolas, derivatives,
-  integrals, tangent lines, limits, vectors, the unit circle and data.
-* **Accuracy:** 2,698 of 2,700 fresh problems (99.9%), measured on a PC with the exact C engine,
-  int8 weights and C math tool that run on the calculator.
+* New to this? Read the step-by-step guide: [docs/INSTALL.md](../docs/INSTALL.md)
+* Or download everything as one zip:
+  https://github.com/deeluss/picollm/releases/latest/download/picollm-calculator.zip
 
-PicoLLM writes the solution steps itself. When it needs an exact number it writes a
-tool call such as `«(-5)^2-4*1*6»`. The calculator then computes the call with exact
-fractions and radicals and hands the result back to the model, the same way large LLMs use tools.
-
-```
-2x^2-19x+24=0
-a=2,b=-19,c=24
-d=b^2-4ac=(-19)^2-4*2*24=169
--b=-(-19)=19, 2a=2*2=4
-√d=√(169)=13
-x=(19+13)/4=8
-x=(19-13)/4=3/2
-ans: x=8,x=3/2
-```
-
-## Put it on your calculator
-
-Everything you need is in [`release/`](release/). Send these files with **TI Connect CE**:
-
-| File | What it is | Where |
-|---|---|---|
-| `PICOLLM.8xp` + `PICOLLM0.8xv` + `PICOLLM1.8xv` | the app (85 KB, loads into RAM) | **Archive** |
-| `PICOC.8xv` | Ask-anything topic classifier (27 KB) | **Archive** |
-| `PICOM.8xv` | model metadata + tokenizer (26 KB) | **Archive** |
-| `PICOW0.8xv` … `PICOW7.8xv` | model weights (480 KB) | **Archive** |
-
-You also need the free **CE C libraries** v15 or newer (`clibs.8xg`, from
-[CE-Programming/libraries](https://github.com/CE-Programming/libraries/releases)). Send it too.
-Settings are saved in a small `PICOSET` AppVar the app creates.
-
-**OS 5.5 and newer** block assembly/C programs. Install the free **arTIfiCE** jailbreak
-(and optionally the Cesium shell) first. On OS 5.4 and older, run it from the
-`prgm` menu (or `Asm(prgmPICOLLM)`).
-
-Storage used: about 620 KB of Archive. While running, the 88 KB app is loaded into RAM;
-the attention cache sits in spare screen memory.
-
-## Using it
-
-1. **Home:** **Ask anything**, or pick a group (Algebra … Statistics) and then a topic.
-   HELP shows the keys; INFO shows the model's stats; **SET** has the **Alpha lock** switch
-   (when ON, typing starts in letters and `alpha` flips between ABC and 123).
-2. **ASK:** type the problem. **EXAMPLE** fills in an example you can edit; `math` opens a
-   symbol picker. The title bar shows ABC / 123 / 2ND.
-3. **Ask anything:** type it your own way (`derivative of 3x^4`, `factor x^2+5x+6`,
-   `distance between (1,2),(4,6)`, or a word problem). picoLLM shows its top 3 topic guesses
-   with confidence; press SOLVE (or pick another with the arrows).
-4. **THINKING:** steps stream in, with a stats strip: tokens, tool calls, seconds per token,
-   elapsed time, context used and a speed sparkline. **STOP** or `clear` stops it.
-5. **ANSWER:** the answer is boxed. **NEW**, **EDIT**, **MENU**, and **GRAPH** on the `graph`
-   key when the problem can be plotted.
-6. **GRAPH:** shows equations (both sides and their intersection), inequalities (shaded solution),
-   systems, lines, parabolas (roots and vertex), functions, f with f′, integrals (shaded area),
-   tangent lines, limits (open-circle hole), points with midpoint, vectors, the unit circle,
-   dot plots of data and the normal curve for z-scores. Arrows pan; **IN**, **OUT**, **FIT** and
-   **TRACE** work like the TI grapher.
-
-**Buttons:** the bottom row sits over `y=` `window` `zoom` `trace` `graph`, and each button
-names its key. You can also press `↓` from the last item to move into the row, use `←` `→`
-to choose and press `enter`.
-
-**Files:** `PICOLLM.8xp` is a small launcher that loads `PICOLLM0` and `PICOLLM1` (the app,
-85 KB) into RAM. `PICOC` is the Ask-anything topic classifier; `PICOM` and `PICOW0`–`PICOW7`
-are the model. Send all of them to Archive.
-
-### Key map (ASK screen)
-
-| Type | Key | Type | Key |
-|---|---|---|---|
-| `=` | `sto→` | `x` | `X,T,θ,n` |
-| letters | `alpha` + key (`alpha 0` = space) | alpha lock | `2nd` `alpha`, or SET → Alpha lock |
-| symbols | `math` (picker) | `<` `>` `≤` `≥` | `math` or `2nd` `math` |
-| `^2` | `x²` | `√(` | `2nd` `x²` |
-| `π` | `2nd` `^` | `°` | `2nd` `apps` |
-| `!` | `x⁻¹` | `sin(` `log(` `ln(` … | their keys (`2nd` for inverses) |
-| delete | `del` | clear / back | `clear` |
-
-### Input formats
-
-| Topic | Example | Topic | Example |
-|---|---|---|---|
-| Linear equations | `3x-7=11` | Pythagorean thm | `a=3,b=4`  `a=5,c=13` |
-| Inequalities | `2x+5<13` | Area & perimeter | `circle r=5`  `rectangle 5,8` |
-| Systems | `2x+y=7,x-y=2` | Volume & surface | `cylinder r=2,h=5`  `sphere r=3` |
-| Slope & lines | `(1,2),(3,8)`  `m=2,(1,3)`  `2x+3y=6` | Distance & midpt | `(1,2),(4,6)` |
-| Expand | `(x+3)(x-5)` | Angles & polygons | `triangle 50,60`  `polygon n=8` |
-| Factoring | `x^2+5x+6`  `2x^2+7x+3` | Similar figures | `3/5=x/20` |
-| Quadratics | `x^2-5x+6=0`  `vertex x^2-4x+3` | Right-tri trig | `a=30,hyp=10,opp=?` |
-| Exponents & logs | `2^x=32`  `log(2,x)=5`  `x^3*x^4` | Unit circle | `cos(135)`  `rad 150` |
-| Functions | `f(x)=2x+1,f(3)`  `f(x)=3x-2,inverse` | Sequences | `2,5,8,a20`  `3,6,12,s8` |
-| Limits | `x=2,(x^2-4)/(x-2)`  `x=inf,(3x^2+1)/(x^2-5)` | Law sin/cos | `a=5,b=7,c=60°,find side c` |
-| Derivatives | `3x^4-2x^2+5x`  `(2x+1)^3` | Vectors | `\|(3,4)\|`  `dot (1,2),(3,4)` |
-| Integrals | `3x^2+2x`  `3x^2+2x,0,2` (definite) | Mean/median/mode | `2,4,4,5,7` |
-| Tangent lines | `x^2-3x,x=2` | Std dev & z | `2,4,4,5,7`  `x=85,mean=70,sd=10` |
-| | | Probability | `ncr 10,3`  `binomial n=10,p=0.5,k=3` |
-
-About 20% of the training problems are short word problems (for example
-"a 13 ft ladder leans on a wall..."). They work best when worded like the examples.
-
-## How it was built
-
-| Step | File |
+| File | What it is |
 |---|---|
-| Exact tool evaluator (Python reference) | `calc.py` |
-| 27 problem generators, ~80% symbolic / ~20% word | `gen.py` |
-| Answers re-checked with SymPy | `verify.py` |
-| Tokenizer (256 tokens, BPE that never merges digits) + dataset | `data.py` |
-| Model: d=128, 4 layers, 4 heads with one shared K/V head, ReLU MLP 256 | `model.py` |
-| Training (1.2M problems, 95M tokens, RTX 3050) | `train.py` |
-| Int8 export into AppVars | `export.py` |
-| Ask-anything topic classifier (hashed n-grams, linear) | `classify.py` |
-| Calculator app: UI, engine, eZ80 MLT kernel, C tool evaluator, grapher | `ce/src/` |
-| PC builds of the same C code, for testing | `host/`, `eval_engine.py`, `test_*.py` |
+| `PICOLLM.8xp` | the program you run |
+| `PICOLLM0.8xv`, `PICOLLM1.8xv` | the app (103 KB, loaded into RAM while it runs) |
+| `PICOT.8xv` | the app's text: formulas, help, answer-check rules |
+| `PICOC.8xv` | the Ask-anything topic guesser |
+| `PICOM.8xv`, `PICOW0.8xv` … `PICOW7.8xv` | the model |
 
-`ckpt/pico.pt` is the trained model and `data/merges.json` the tokenizer.
-
-### Rebuild
-
-Needs Python 3.12 with PyTorch, NumPy and SymPy; the [CE C toolchain](https://github.com/CE-Programming/toolchain)
-v15 at `C:\CEdev`; MSVC for the PC tests (`hostuild.bat`).
-
-```
-python data.py 1200000 data 1      # training problems
-python data.py 30000 data 2        # validation problems
-python train.py --steps 40000      # about 40 min on an RTX 3050
-python export.py ckpt/pico.pt out  # int8 AppVars
-python classify.py                 # topic classifier -> out/PICOC.8xv
-cd ce && make                      # the calculator app
-```
-
-### Tests (all on the PC)
-
-| Test | Checks | Result |
-|---|---|---|
-| `verify.py` | generated answers re-solved with SymPy | 0 errors |
-| `test_calc_c.py` | C math tool vs Python, 71K real calls + 33K fuzz | identical |
-| `eval_engine.py` | the calculator's C engine on fresh problems | 99.9% |
-| `test_examples.py` | every on-screen example | 27/27 |
-| `test_classify_c.py` | C classifier vs Python | identical |
-| `host/input_test.exe` | every key combination, alpha lock on and off | all pass |
-| `test_graph.py` | grapher curves, intersections, windows | all non-word problems in graphable topics plot |
-
-## Limits
-
-* It is a ~0.5M-parameter model. It is reliable on the problem types it was trained on
-  and unreliable on anything else. Odd phrasings and unusual formats can derail it.
-* About 0.6M multiply-adds per token on a 48 MHz eZ80, so expect
-  roughly 0.5–1.5 seconds per token and 30–90 s for a typical solution.
-* Decimal results are shown to 3 places, in single precision.
+picoLLM needs about **105 KB of free RAM** while it runs.

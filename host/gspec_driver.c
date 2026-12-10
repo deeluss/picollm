@@ -5,10 +5,15 @@
 #include <string.h>
 
 #include "../ce/src/gspec.h"
+#include "../ce/src/texts.h"
 
 int main(void) {
     static char line[1024];
     static gspec g;
+    static unsigned char texts[65536];
+    FILE *tf = fopen("out/texts.bin", "rb");
+    if (!tf || !fread(texts, 1, sizeof texts, tf) || tx_init(texts)) { fprintf(stderr, "need out/texts.bin\n"); return 1; }
+    fclose(tf);
     while (fgets(line, sizeof line, stdin)) {
         char *a = strchr(line, '\t'), *b, *nl;
         float x0, x1, y0, y1, r[8], xe;

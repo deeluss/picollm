@@ -74,7 +74,6 @@ static void dot(int x, int y, uint8_t c, int open) {
 
 static void grid_and_axes(void) {
     float st, v;
-    char t[16];
     gfx_SetColor(C_LCD);
     gfx_FillRectangle_NoClip(X0, Y0, PW + 1, PH + 1);
     gfx_SetColor(C_PANEL);
@@ -86,11 +85,25 @@ static void grid_and_axes(void) {
     if (ymin <= 0 && ymax >= 0) gfx_HorizLine_NoClip(X0, sy(0), PW);
     if (xmin <= 0 && xmax >= 0) gfx_VertLine_NoClip(sx(0), Y0, PH);
     gfx_Rectangle_NoClip(X0, Y0, PW + 1, PH + 1);
-    /* window corners */
-    g_fmt(xmin, t); ui_text(t, X0 + 2, Y1 - 9, C_DIM);
-    g_fmt(xmax, t); ui_text(t, X1 - 1 - (int)strlen(t) * 8, Y1 - 9, C_DIM);
-    g_fmt(ymax, t); ui_text(t, X0 + 2, Y0 + 2 + 10 * G.ncurve, C_DIM);
-    g_fmt(ymin, t); ui_text(t, X0 + 2, Y1 - 19, C_DIM);
+}
+
+/* window corner values, drawn last on small backgrounds so curves never cross them */
+static void corner(float v, int x, int y, int right) {
+    char t[16];
+    int w;
+    g_fmt(v, t);
+    w = (int)strlen(t) * 8;
+    if (right) x -= w;
+    gfx_SetColor(C_LCD);
+    gfx_FillRectangle_NoClip(x - 1, y - 1, w + 2, 10);
+    ui_text(t, x, y, C_DIM);
+}
+
+static void corners(void) {
+    corner(xmin, X0 + 2, Y1 - 9, 0);
+    corner(xmax, X1 - 1, Y1 - 9, 1);
+    corner(ymax, X0 + 2, Y0 + 3 + 10 * G.ncurve, 0);
+    corner(ymin, X0 + 2, Y1 - 19, 0);
 }
 
 static void draw_curve(int c) {
@@ -189,6 +202,13 @@ static void info_line(void) {
     ui_bold(info, 8, Y1 + 6, C_INK);
 }
 
+/* a marked point with its "(x, y)" label; returns the label text in b */
+static void mark(char *b, float x, float y, uint8_t col, int open, int label, int dy) {
+    dot(sx(x), sy(y), col, open);
+    pair_text(b, x, y);
+    if (label) label_box(b, sx(x) + 6, sy(y) + dy, col);
+}
+
 static void draw_xy(const char *answer) {
     float r[8], xe;
     int i, nr;
@@ -203,10 +223,7 @@ static void draw_xy(const char *answer) {
     nr = g_roots(&G, xmin, xmax, r, 8);
     for (i = 0; i < nr; i++) {
         char b[24];
-        float y = g_curve(&G, 0, r[i]);
-        dot(sx(r[i]), sy(y), C_ACCENT, 0);
-        pair_text(b, r[i], y);
-        if (nr <= 3) label_box(b, sx(r[i]) + 6, sy(y) - 12, C_ACCENT);
+        mark(b, r[i], g_curve(&G, 0, r[i]), C_ACCENT, 0, nr <= 3, -12);
     }
     if (nr) {
         char t[16];
@@ -219,21 +236,15 @@ static void draw_xy(const char *answer) {
     }
     if (G.mark_extremum && g_extremum(&G, xmin, xmax, &xe)) {
         char b[24];
-        float y = g_curve(&G, 0, xe);
-        dot(sx(xe), sy(y), C_ACCENT, 0);
-        pair_text(b, xe, y);
-        label_box(b, sx(xe) + 6, sy(y) + 6, C_ACCENT);
+        mark(b, xe, g_curve(&G, 0, xe), C_ACCENT, 0, 1, 6);
         strcpy(info, "vertex ");
         strcat(info, b);
     }
     for (i = 0; i < G.npts; i++) {
-        dot(sx(G.px[i]), sy(G.py[i]), G.popen[i] ? C_ACCENT : C_INK, G.popen[i]);
-        if (G.npts <= 3) {
-            char b[24];
-            pair_text(b, G.px[i], G.py[i]);
-            label_box(b, sx(G.px[i]) + 6, sy(G.py[i]) - 12, G.popen[i] ? C_ACCENT : C_INK);
-        }
+        char b[24];
+        mark(b, G.px[i], G.py[i], G.popen[i] ? C_ACCENT : C_INK, G.popen[i], G.npts <= 3, -12);
     }
+    corners();
     legend();
     if (G.info[0]) strcpy(info, G.info);
     if (!info[0] && answer) strncpy(info, answer, 39), info[39] = 0;
@@ -256,15 +267,20 @@ static void draw_xy(const char *answer) {
     info_line();
 }
 
+/* the empty plot area with its border */
+static void plot_frame(void) {
+    gfx_SetColor(C_LCD);
+    gfx_FillRectangle_NoClip(X0, Y0, PW + 1, PH + 1);
+    gfx_SetColor(C_INK);
+    gfx_Rectangle_NoClip(X0, Y0, PW + 1, PH + 1);
+}
+
 static void draw_unit(const char *answer) {
     const int cx = 160, cy = 108, R = 72;
     float a = G.angle * 3.14159265f / 180.0f, c = cosf(a), s = sinf(a);
     int px = cx + (int)(c * R), py = cy - (int)(s * R), i;
     char b[32];
-    gfx_SetColor(C_LCD);
-    gfx_FillRectangle_NoClip(X0, Y0, PW + 1, PH + 1);
-    gfx_SetColor(C_INK);
-    gfx_Rectangle_NoClip(X0, Y0, PW + 1, PH + 1);
+    plot_frame();
     gfx_HorizLine_NoClip(cx - R - 14, cy, 2 * R + 28);
     gfx_VertLine_NoClip(cx, cy - R - 10, 2 * R + 20);
     gfx_Circle_NoClip(cx, cy, R);
@@ -297,12 +313,8 @@ static void draw_unit(const char *answer) {
         g_fmt(s, t); strcat(b, t); strcat(b, ")");
     }
     label_box(b, px + (c >= 0 ? 8 : -8 - (int)strlen(b) * 8), py + (s >= 0 ? -14 : 6), C_INK);
-    ui_text("cos", X0 + 4, Y0 + 4, C_DIM);
-    ui_text("= x", X0 + 32, Y0 + 4, C_INK);
-    ui_text("sin", X0 + 4, Y0 + 14, C_DIM);
-    ui_text("= y", X0 + 32, Y0 + 14, C_INK);
-    strcpy(info, "answer: ");
-    if (answer) strncat(info, answer, 30);
+    strcpy(info, "x=cos y=sin   ");
+    if (answer) strncat(info, answer, 24);
     info_line();
 }
 
@@ -317,10 +329,7 @@ static void draw_dots(void) {
     for (i = 0; i < n; i++) mean += v[i];
     mean /= (float)n;
     med = n % 2 ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) / 2;
-    gfx_SetColor(C_LCD);
-    gfx_FillRectangle_NoClip(X0, Y0, PW + 1, PH + 1);
-    gfx_SetColor(C_INK);
-    gfx_Rectangle_NoClip(X0, Y0, PW + 1, PH + 1);
+    plot_frame();
     gfx_HorizLine_NoClip(X0 + 4, base, PW - 8);
     st = nice_step(xmax - xmin);
     for (x = ceilf(xmin / st) * st; x <= xmax; x += st) {
