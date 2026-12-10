@@ -9,7 +9,7 @@ running entirely on a **TI-84 Plus CE** (48 MHz eZ80, 150 KB of RAM): no interne
   fractions, radicals and special-angle trig.
 * **Built-in grapher** for equations, inequalities, systems, parabolas, derivatives,
   integrals, tangent lines, limits, vectors, the unit circle and data.
-* **Accuracy:** 2,698 of 2,700 fresh problems (99.9%), measured on a PC with the exact C engine,
+* **Accuracy:** 2,698 of 2,700 fresh problems **(99.9%)**, measured on a PC with the exact C engine,
   int8 weights and C math tool that run on the calculator.
 
 PicoLLM writes the solution steps itself. When it needs an exact number it writes a
