@@ -14,7 +14,7 @@ running entirely on a **TI-84 Plus CE** (48 MHz eZ80, 150 KB of RAM): no interne
   **✓ checked**, **✗ check failed** or **not checked** (word problems).
 * **STEPS:** walk through the solution one line at a time, then see the answer and its check.
 * **Formula sheet:** 70 formulas in 5 subjects, on the calculator.
-* **Accuracy:** on 2,700 fresh problems every answer was right (2,678 matched the reference
+* **Accuracy:** 2,700 of 2,700 fresh problems right **(100%)** (2,678 matched the reference
   exactly; the other 22 were z-scores that added or left out the optional "below" probability),
   measured on a PC with the exact C engine, int8 weights and C math tool that run on the calculator.
 
