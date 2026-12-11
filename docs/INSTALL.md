@@ -119,3 +119,17 @@ Your Alpha-lock setting (`PICOSET`) is kept.
 * **STEPS** (`trace` key): the solution one line at a time. **GRAPH** (`graph` key): a plot.
 * **Formula sheet:** the last item on the home screen.
 * **HELP** (`window` key on the home screen): every key; page 6 shows which key types each letter.
+
+## TI-84 Plus Silver Edition (PicoLLM Silver)
+
+The Silver Edition can't run the CE app. It has its own version, PicoLLM Silver:
+
+1. Install TI Connect CE (step 2 above) and connect the calculator.
+2. From the release, take the files in `silver/`: `PicoSlvr.8xk`, `PSIL0.8xv` … `PSIL4.8xv` and
+   `PICOC.8xv`.
+3. Drag them onto the calculator in TI Connect CE's Calculator Explorer. Send the `.8xv` files to
+   **Archive**.
+4. On the calculator press **APPS** and choose **PicoSlvr**.
+
+It needs about 23 KB of free RAM while it runs and takes several minutes per problem.
+More in [silver/README.md](../silver/README.md).

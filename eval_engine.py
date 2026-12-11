@@ -22,7 +22,7 @@ def main():
     probs = fresh_problems(per)
     payload = b''.join(str(gen.TOPIC_NAMES.index(t)).encode() + b'\t' + to_bytes(p) + b'\n'
                        for t, p, _, _ in probs)
-    exe = os.path.join(HERE, 'host', 'engine_driver.exe')
+    exe = os.path.join(HERE, 'host', os.environ.get('PICO_ENGINE', 'engine_driver') + '.exe')
     res = subprocess.run([exe, out], input=payload, capture_output=True, check=True).stdout
     lines = res.replace(b'\r\n', b'\n').split(b'\n')[:-1]
     assert len(lines) == len(probs), (len(lines), len(probs))

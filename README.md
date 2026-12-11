@@ -23,6 +23,10 @@ topic guessing, a cleaner UI with clock and battery, and a fixed model. The app 
 so it fits in RAM: it now draws the screen itself, so no extra libraries get copied into RAM
 (and you no longer need to send `clibs.8xg`). See [CHANGELOG.md](CHANGELOG.md).
 
+**New: [PicoLLM Silver](silver/README.md)** for the **TI-84 Plus Silver Edition** (15 MHz Z80,
+24 KB of RAM): a smaller 0.22M-parameter model with the same exact calculator tool, as a plain
+Flash App (no jailbreak). 98% on the 27 topics, but slow: several minutes per problem.
+
 PicoLLM writes the solution steps itself. When it needs an exact number it writes a
 tool call such as `«(-5)^2-4*1*6»`. The calculator then computes the call with exact
 fractions and radicals and hands the result back to the model, the same way large LLMs use tools.

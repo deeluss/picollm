@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.0: PicoLLM Silver
+
+* **New: PicoLLM Silver for the TI-84 Plus Silver Edition** ([silver/README.md](silver/README.md)).
+  A 3-layer, 0.22M-parameter model (98% on the 27 topics with the calculator's own integer
+  arithmetic), streamed from archive by a Z80 engine with a table-of-squares multiply, the same
+  exact calculator split over four Flash App pages, Ask anything, and a 96×64 interface.
+  Install `PicoSlvr.8xk`, `PSIL0`-`PSIL4` and `PICOC` (see the Silver README). It takes several
+  minutes per problem.
+* CE version: unchanged behaviour (the shared calculator source was reorganised so the Silver
+  build can split it; all 69,426 calculator tests still match).
+
 ## v2.2
 
 * **No more flashing.** Screens are drawn on a hidden second screen and appear all at once when

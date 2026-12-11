@@ -28,6 +28,13 @@ def main():
     ap.add_argument('--qat', action='store_true')
     ap.add_argument('--out', default='ckpt/pico.pt')
     ap.add_argument('--seed', type=int, default=0)
+    # model size (defaults = the CE model); the Silver Edition model is smaller
+    ap.add_argument('--d', type=int, default=128)
+    ap.add_argument('--layers', type=int, default=4)
+    ap.add_argument('--heads', type=int, default=4)
+    ap.add_argument('--hd', type=int, default=32)
+    ap.add_argument('--ff', type=int, default=256)
+    ap.add_argument('--ctx', type=int, default=256)
     a = ap.parse_args()
     sys.stdout.reconfigure(line_buffering=True)
     torch.manual_seed(a.seed)
@@ -37,10 +44,17 @@ def main():
     M = torch.from_numpy(np.load(os.path.join(a.data, 'M1.npy'))).to(dev)
     Xv = torch.from_numpy(np.load(os.path.join(a.data, 'X2.npy'))[:4096]).to(dev)
     Mv = torch.from_numpy(np.load(os.path.join(a.data, 'M2.npy'))[:4096]).to(dev)
+    if a.ctx < X.shape[1]:
+        # a shorter context: keep only problems whose whole solution fits
+        keep = (X != 0).sum(1) <= a.ctx
+        X, M = X[keep][:, :a.ctx].contiguous(), M[keep][:, :a.ctx].contiguous()
+        keep = (Xv != 0).sum(1) <= a.ctx
+        Xv, Mv = Xv[keep][:, :a.ctx].contiguous(), Mv[keep][:, :a.ctx].contiguous()
     lens = (X != 0).sum(1)
     print(f"train {len(X):,} seqs, {int(lens.sum()):,} tokens")
 
-    model = Pico(Cfg()).to(dev)
+    cfg = Cfg(ctx=a.ctx, d=a.d, layers=a.layers, heads=a.heads, hd=a.hd, ff=a.ff)
+    model = Pico(cfg).to(dev)
     if a.resume:
         model.load_state_dict(torch.load(a.resume, map_location=dev)['model'])
     QLinear.qat = a.qat
@@ -95,7 +109,7 @@ def main():
             print(f"step {step:6d}  loss {ema:.4f}  val {vl:.4f}  lr {lr_at(step):.2e}  "
                   f"{el / 60:.1f} min  ({(step + 1) / el:.1f} it/s)")
         if (step + 1) % 5000 == 0 or step == a.steps - 1:
-            torch.save({'model': model.state_dict(), 'cfg': Cfg().__dict__, 'step': step + 1}, a.out)
+            torch.save({'model': model.state_dict(), 'cfg': cfg.__dict__, 'step': step + 1}, a.out)
     print("saved", a.out)
 
 

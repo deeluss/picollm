@@ -13,3 +13,4 @@ cl /nologo /O2 /W3 /fp:strict /D_CRT_SECURE_NO_WARNINGS classify_driver.c ..\ce\
 del *.obj 2>nul
 cl /nologo /O2 /W3 /fp:strict /D_CRT_SECURE_NO_WARNINGS check_driver.c ..\ce\src\check.c ..\ce\src\gspec.c ..\ce\src\calc.c ..\ce\src\texts.c /Fe:check_driver.exe || exit /b 1
 del *.obj 2>nul
+if exist engine_se_driver.c cl /nologo /O2 /W3 /fp:strict /D_CRT_SECURE_NO_WARNINGS engine_se_driver.c ..\silver\src\engine_se.c ..\ce\src\calc.c /Fe:engine_se_driver.exe || exit /b 1

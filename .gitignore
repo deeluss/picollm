@@ -26,3 +26,9 @@ host/sim/*.obj
 host/sim/build0.bat
 *.var
 dist/
+# PicoLLM Silver: build and test output
+out_se/
+silver/bin/
+silver/test/hle/
+silver/test/out.bin
+silver/test/err.txt

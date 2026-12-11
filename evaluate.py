@@ -29,9 +29,13 @@ def run_tool(tok, seq, start, prompt):
     return calc.evaluate(expr, prompt)
 
 
+LIMIT = CTX   # set to the model's context when it is shorter
+
+
 @torch.no_grad()
-def solve_batch(step_fn, tok, items, max_len=CTX):
+def solve_batch(step_fn, tok, items, max_len=None):
     """step_fn(list of token lists) -> list of next-token ids (greedy)."""
+    max_len = max_len or LIMIT
     seqs = [[TOPIC0 + gen.TOPIC_NAMES.index(t)] + tok.chars(p) + [SEP] for t, p in items]
     done = [False] * len(seqs)
     cstart = [None] * len(seqs)
@@ -47,6 +51,8 @@ def solve_batch(step_fn, tok, items, max_len=CTX):
                 r = run_tool(tok, s[:-1], cstart[i], items[i][1])
                 s.extend(tok.chars(r))
                 cstart[i] = None
+                if len(s) >= max_len - 1:
+                    del s[max_len - 1:]   # past the context: stop here
             if n == EOS or len(s) >= max_len - 1:
                 done[i] = True
     return seqs
@@ -107,7 +113,9 @@ if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
     from model import Cfg, Pico
     ck = torch.load(sys.argv[1], map_location='cuda')
-    model = Pico(Cfg()).cuda().eval()
+    cfg = Cfg(**ck.get('cfg', {}))
+    globals()['LIMIT'] = cfg.ctx
+    model = Pico(cfg).cuda().eval()   # the checkpoint's own size
     model.load_state_dict(ck['model'])
     per = int(sys.argv[2]) if len(sys.argv) > 2 else 40
     tok = Tok(json.load(open('data/merges.json')))
