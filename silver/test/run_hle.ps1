@@ -10,6 +10,6 @@ python "$root\silver\test\make_hle.py" "$env:TEMP\pico_silver_build" $out $Keys
 $env:HLE_DIR = $out
 Copy-Item "$root\silver\test\ti_hle.lua" $out
 Set-Location $out
-cmd /c "z88dk-ticks -b lua -lua ti_hle.lua -counter $Counter rom.bin > ticks.txt 2> log.txt"
+cmd /c "z88dk-ticks -b lua -lua ti_hle.lua -int 100000 -counter $Counter rom.bin > ticks.txt 2> log.txt"
 python -c "import glob,sys`nfrom PIL import Image`nfor f in sorted(glob.glob('screen_*.pgm')): Image.open(f).resize((384,256),Image.NEAREST).save(f[:-4]+'.png')"
 Get-Content log.txt | Select-Object -Last 40

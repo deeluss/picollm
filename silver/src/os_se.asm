@@ -1,5 +1,6 @@
 ; PicoLLM Silver: TI-OS calls for the C code (IY stays the OS flag pointer throughout:
-; the C code is compiled with --reserve-regs-iy).
+; the C code is compiled with --reserve-regs-iy).  Every call saves IX, the C code's
+; frame pointer: the OS routines are documented as destroying all registers.
     SECTION code_compiler
     PUBLIC _os_GetCSC, _lcd_update, _mem_free, _ram_insert, _ram_delete, _os_find
     PUBLIC _run_on_stack, _cpu_fast
@@ -10,22 +11,28 @@
 
 ; uint8_t os_GetCSC(void)
 _os_GetCSC:
+    push ix             ; OS calls may destroy IX (the C frame pointer)
     rst $28
     defw $4018
+    pop ix
     ld l,a
     ld h,0
     ret
 
 ; void lcd_update(void): plotSScreen -> LCD
 _lcd_update:
+    push ix             ; OS calls may destroy IX (the C frame pointer)
     rst $28
     defw $486A
+    pop ix
     ret
 
 ; uint16_t mem_free(void)
 _mem_free:
+    push ix             ; OS calls may destroy IX (the C frame pointer)
     rst $28
     defw $42E5
+    pop ix
     ret
 
 ; int ram_insert(uint16_t n): n bytes at userMem; 0 if not enough memory
@@ -35,14 +42,18 @@ _ram_insert:
     push hl
     push bc
     push hl
+    push ix             ; OS calls may destroy IX (the C frame pointer)
     rst $28
     defw $42FD          ; EnoughMem: carry if not enough
+    pop ix
     pop hl
     jr c,ri_no
     push hl
     ld de,userMem
+    push ix             ; OS calls may destroy IX (the C frame pointer)
     rst $28
     defw $42F7          ; InsertMem
+    pop ix
     pop hl
     ld (asm_prgm_size),hl
     ld hl,1
@@ -58,8 +69,10 @@ _ram_delete:
     push de
     push bc
     ld hl,userMem
+    push ix             ; OS calls may destroy IX (the C frame pointer)
     rst $28
     defw $4357          ; DelMem
+    pop ix
     ld hl,0
     ld (asm_prgm_size),hl
     ret
@@ -77,8 +90,10 @@ _os_find:
     ld de,OP1
     ld bc,9
     ldir
+    push ix             ; OS calls may destroy IX (the C frame pointer)
     rst $28
     defw $42F1          ; ChkFindSym
+    pop ix
     pop hl
     jr c,of_no
     ld (hl),b

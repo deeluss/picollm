@@ -39,8 +39,12 @@ If it says "Not enough RAM", archive or delete programs and lists (2nd MEM, 2: M
 
 * **1 Ask anything**: type the problem, ENTER. The app guesses the topic; confirm it.
 * **2 Choose a topic**: pick one of 27 topics, then type the problem.
-* Typing starts in letters (`[abc]`); ALPHA switches to numbers (`[123]`). X,T,θ,n types
-  x, STO types `=`, MATH opens symbols (< > ≤ ≥ π √ ° θ ±), DEL deletes.
+* Typing starts in letters (`[abc]`); ALPHA switches to numbers (`[123]`) and back. In
+  numbers, X,T,θ,n types x and STO→ types `=`.
+* **Y=** (or any key in the top row) opens the **symbol picker** in either mode: every symbol
+  the model knows (`= , ( ) + - * / ^ . < > ≤ ≥ ≈ ± π √ ° θ σ ! % | : ? ' →`) and shortcuts
+  such as `log(`, `x=`, `f(x)=`, `mean=`, `sd=`, `opp=`, `ncr`. Arrows move, ENTER inserts.
+  DEL deletes, CLEAR clears.
 * While it solves, the screen shows the steps as they are written. CLEAR stops.
   Afterwards ▲▼ scroll, CLEAR goes back.
 

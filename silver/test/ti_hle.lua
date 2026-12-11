@@ -11,7 +11,8 @@ local rom = readfile(dir .. "/rom.bin")
 local flash = {}
 for p = 0, 127 do flash[p] = readfile(string.format("%s/page%02x.bin", dir, p)) end
 local ram = {}
-for i = 0, 0x7fff do ram[i] = 0 end
+math.randomseed(tonumber(os.getenv("HLE_SEED") or "7"))
+for i = 0, 0x7fff do ram[i] = math.random(0, 255) end   -- like real RAM: leftovers, not zeros
 local port6, port7 = 0x69, 0x81
 local vars = {}
 for line in io.lines(dir .. "/vars.txt") do
@@ -88,7 +89,8 @@ function memory_write(addr, value, _type, cycles)
 end
 
 local function respond(a, bc, de, hl, carry)
-    local r = { 0x3E, a & 0xff, 0x01, bc & 0xff, (bc >> 8) & 0xff, 0x11, de & 0xff, (de >> 8) & 0xff,
+    -- the real OS calls are documented "destroys all": wipe IX too (ld ix,$A5A5)
+    local r = { 0xDD, 0x21, 0xA5, 0xA5, 0x3E, a & 0xff, 0x01, bc & 0xff, (bc >> 8) & 0xff, 0x11, de & 0xff, (de >> 8) & 0xff,
                 0x21, hl & 0xff, (hl >> 8) & 0xff, 0x37 }
     if not carry then r[#r + 1] = 0x3F end
     r[#r + 1] = 0xC9
@@ -162,6 +164,8 @@ function io_out(addr, value, st)
     if p == 0xF8 then R.c = v; return 0 end
     if p == 0xF9 then R.b = v; return 0 end
     if p == 0xFA then R.cyc = st; bcall(); return 0 end
+    if p == 0xFE then io.stderr:write(string.format("INTERRUPT WITH BANK B = %02X\n", v)); return 0 end
+    if p == 0xFD then io.stderr:write(string.format("INTERRUPT WITH IY HIGH = %02X\n", v)); return 0 end
     if p == 0xFF then shot("app quit"); io.stderr:write("app quit\n"); os.exit(0) end
     io.stderr:write(string.format("out %02X <- %02X\n", p, v))
     return 0

@@ -1,7 +1,25 @@
 # picoLLM
 
-A ~490K-parameter transformer that solves grade 9–12 math problems step by step,
-running entirely on a **TI-84 Plus CE** (48 MHz eZ80, 150 KB of RAM): no internet, no PC.
+Tiny language models that solve grade 9–12 math problems step by step, **entirely on a
+graphing calculator**: no internet, no PC. Two programs, one for each kind of TI-84 Plus:
+
+| | **picoLLM** (CE) | **PicoLLM Silver** |
+|---|---|---|
+| Calculator | **TI-84 Plus CE** (color screen) | **TI-84 Plus Silver Edition** (black and white) |
+| | ![picoLLM on the TI-84 Plus CE](docs/screens/answer.png) | ![PicoLLM Silver on the TI-84 Plus Silver Edition](docs/screens/silver_answer.png) |
+| Model | ~490K parameters | 220K parameters |
+| Accuracy (27 topics) | 100% (2,700 tests) | 98% |
+| Speed | 30–90 s per problem | several minutes per problem |
+| Extras | grapher, answer check, step-by-step view, formula sheet | solve, Ask anything, symbol picker |
+| Download | [latest release](https://github.com/deeluss/picollm/releases/latest) | [v3.0 release](https://github.com/deeluss/picollm/releases/tag/v3.0) (`picollm-silver.zip`) |
+| Install guide | [docs/INSTALL.md](docs/INSTALL.md) | [silver/README.md](silver/README.md) |
+
+Jump to: [picoLLM for the CE](#picollm-for-the-ti-84-plus-ce) ·
+[PicoLLM Silver](#picollm-silver-for-the-ti-84-plus-silver-edition)
+
+## picoLLM for the TI-84 Plus CE
+
+A ~490K-parameter transformer running on the **TI-84 Plus CE** (48 MHz eZ80, 150 KB of RAM).
 
 * **27 topics** across Algebra, Geometry, Precalc & Trig, Calculus and Statistics, plus
   **Ask anything** (type a question your own way; a small classifier picks the topic).
@@ -23,10 +41,6 @@ topic guessing, a cleaner UI with clock and battery, and a fixed model. The app 
 so it fits in RAM: it now draws the screen itself, so no extra libraries get copied into RAM
 (and you no longer need to send `clibs.8xg`). See [CHANGELOG.md](CHANGELOG.md).
 
-**New: [PicoLLM Silver](silver/README.md)** for the **TI-84 Plus Silver Edition** (15 MHz Z80,
-24 KB of RAM): a smaller 0.22M-parameter model with the same exact calculator tool, as a plain
-Flash App (no jailbreak). 98% on the 27 topics, but slow: several minutes per problem.
-
 PicoLLM writes the solution steps itself. When it needs an exact number it writes a
 tool call such as `«(-5)^2-4*1*6»`. The calculator then computes the call with exact
 fractions and radicals and hands the result back to the model, the same way large LLMs use tools.
@@ -42,7 +56,7 @@ x=(19-13)/4=3/2
 ans: x=8,x=3/2
 ```
 
-## Screens
+### Screens (CE)
 
 | Home | Answer + check | Step by step |
 |---|---|---|
@@ -54,7 +68,7 @@ ans: x=8,x=3/2
 
 (Rendered by the PC simulator in `host/sim/`, which runs the real app code and model.)
 
-## Put it on your calculator
+### Put it on your calculator (CE)
 
 **New to this? Follow the [step-by-step install guide](docs/INSTALL.md)** (what to download,
 with direct links, and how to send it). The short version:
@@ -82,7 +96,7 @@ Storage used: about 660 KB of Archive. While running, the 106 KB app is loaded i
 if you get `ERR:MEMORY`, see [freeing RAM](docs/INSTALL.md#if-it-says-errmemory). The attention
 cache sits in spare screen memory.
 
-## Using it
+### Using it
 
 1. **Home:** **Ask anything**, a group (Algebra … Statistics) and then a topic, or the
    **Formula sheet**. The title bar shows the time and battery. HELP shows the keys (page 6 is the
@@ -114,7 +128,7 @@ to choose and press `enter`.
 Ask-anything topic classifier, and `PICOM` and `PICOW0`–`PICOW7` are the model. Send all of
 them to Archive.
 
-### Key map (ASK screen)
+#### Key map (ASK screen)
 
 | Type | Key | Type | Key |
 |---|---|---|---|
@@ -126,7 +140,7 @@ them to Archive.
 | `!` | `x⁻¹` | `sin(` `log(` `ln(` … | their keys (`2nd` for inverses) |
 | delete | `del` | clear / back | `clear` |
 
-### Input formats
+#### Input formats
 
 | Topic | Example | Topic | Example |
 |---|---|---|---|
@@ -151,7 +165,7 @@ Ask anything recognizes word problems in other wordings too: on 162 hand-written
 questions (`word_test.py`) the right topic is the first guess 87% of the time and in the top 3
 98% of the time (it was 58% / 73% before `wordbank.py`).
 
-## How it was built
+### How it was built
 
 | Step | File |
 |---|---|
@@ -173,7 +187,7 @@ questions (`word_test.py`) the right topic is the first guess 87% of the time an
 training-data fix (unit vectors were written `6/6√2`, which the calculator reads as `(6/6)√2`).
 `data/merges.json` is the tokenizer.
 
-### Rebuild
+#### Rebuild
 
 Needs Python 3.12 with PyTorch, NumPy and SymPy; the [CE C toolchain](https://github.com/CE-Programming/toolchain)
 v15 at `C:\CEdev`; MSVC for the PC tests (`host\build.bat`, `host\sim\build.bat`).
@@ -188,7 +202,7 @@ python make_texts.py               # app text -> out/PICOT.8xv and ce/src/texts.
 cd ce && make                      # the calculator app
 ```
 
-### Tests (all on the PC)
+#### Tests (all on the PC)
 
 | Test | Checks | Result |
 |---|---|---|
@@ -203,10 +217,30 @@ cd ce && make                      # the calculator app
 | `test_graph.py` | grapher curves, intersections, windows | all non-word problems in graphable topics plot |
 | `host/sim/` | the whole app and model on a PC, screens saved as images | used for every screen in this README |
 
-## Limits
+### Limits
 
 * It is a ~0.5M-parameter model. It is reliable on the problem types it was trained on
   and unreliable on anything else. Odd phrasings and unusual formats can derail it.
 * About 0.6M multiply-adds per token on a 48 MHz eZ80, so expect
   roughly 0.5–1.5 seconds per token and 30–90 s for a typical solution.
 * Decimal results are shown to 3 places, in single precision.
+
+## PicoLLM Silver for the TI-84 Plus Silver Edition
+
+The same idea squeezed onto a 15 MHz Z80 with 24 KB of RAM and a 96×64 screen: a 220K-parameter
+model streamed from archive, the same exact calculator tool, and a plain Flash App (no
+jailbreak, no libraries). It is slow: a short quadratic takes about 7 minutes.
+
+| Menu | Typing a problem | Symbol picker (Y=) |
+|---|---|---|
+| ![PicoLLM Silver menu](docs/screens/silver_menu.png) | ![Typing a problem](docs/screens/silver_edit.png) | ![Symbol picker](docs/screens/silver_symbols.png) |
+| **Working** | **Answer** | |
+| ![Solving](docs/screens/silver_solving.png) | ![Answer](docs/screens/silver_answer.png) | |
+
+(Rendered from the real app binary running in z88dk-ticks with a model of the TI-OS:
+`silver/test/run_hle.ps1`.)
+
+**Install:** download `picollm-silver.zip` from the
+[v3.0 release](https://github.com/deeluss/picollm/releases/tag/v3.0), send all seven files with
+TI Connect CE (the `.8xv` files to Archive), then **APPS → PicoSlvr**. Details, keys and how it
+works: [silver/README.md](silver/README.md).

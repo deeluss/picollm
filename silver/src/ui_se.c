@@ -152,25 +152,43 @@ static int list_menu(const char *t, const char *const *items, int n, int sel) {
 }
 
 /* ---- the problem editor ------------------------------------------------------------- */
-static const char *const symbols[9] = {"<", ">", "\x87", "\x88", "\x80", "\x83(", "\x84", "\x81", "\x85"};
+/* MATH: every symbol the model knows plus common words, 4 to a row (arrows, ENTER) */
+static const char *const symbols[] = {
+    "=", ",", "(", ")",        "+", "-", "*", "/",
+    "^", ".", "<", ">",        "\x87", "\x88", "\x86", "\x85",
+    "\x80", "\x83(", "\x84", "\x81",   "\x82", "!", "%", "|",
+    ":", "?", "'", "\x89",     "^2", "x=", "y=", "f(x)=",
+    "log(", "ln(", "sin(", "cos(",     "tan(", "inf", "deg ", "mean=",
+    "sd=", "opp=", "adj=", "hyp=",     "ncr ", "npr ", "P(", "space"};
+#define NSYM ((int)(sizeof symbols / sizeof symbols[0]))
 
-static const char *symbol_picker(void) {
-    int i;
-    char line[8];
-    title("Symbols");
-    for (i = 0; i < 9; i++) {
-        line[0] = (char)('1' + i);
-        line[1] = ' ';
-        strcpy(line + 2, symbols[i]);
-        puts_xy((uint8_t)(i < 5 ? 2 : 50), (uint8_t)(8 + 6 * (i < 5 ? i : i - 5)), line);
-    }
-    row_text(8, "1-9 pick, CLEAR back");
+static const char *symbol_picker(int start) {
+    int sel = start, top = 0;
     for (;;) {
-        uint8_t k = wait_key();
-        static const uint8_t num[9] = {sk_1, sk_2, sk_3, sk_4, sk_5, sk_6, sk_7, sk_8, sk_9};
-        if (k == sk_Clear) return 0;
-        for (i = 0; i < 9; i++)
-            if (k == num[i]) return symbols[i];
+        int r, c;
+        uint8_t k;
+        if (sel / 4 < top) top = sel / 4;
+        if (sel / 4 >= top + 8) top = sel / 4 - 7;
+        title("Symbols");
+        for (r = 0; r < 8 && (top + r) * 4 < NSYM; r++)
+            for (c = 0; c < 4 && (top + r) * 4 + c < NSYM; c++)
+                puts_xy((uint8_t)(1 + 24 * c), (uint8_t)(8 + 6 * r), symbols[(top + r) * 4 + c]);
+        r = sel / 4 - top;
+        c = sel % 4;
+        {   /* highlight the chosen cell */
+            uint8_t y, x;
+            for (y = (uint8_t)(7 + 6 * r); y <= (uint8_t)(13 + 6 * r); y++)
+                for (x = (uint8_t)(24 * c); x < (uint8_t)(24 * c + 24); x++)
+                    SCR[y * 12 + (x >> 3)] ^= (uint8_t)(0x80 >> (x & 7));
+        }
+        row_text(8, "arrows+ENTER  CLEAR=back");
+        k = wait_key();
+        if (k == sk_Clear || k == sk_Math) return 0;
+        if (k == sk_Enter || k == sk_2nd) return symbols[sel][0] == 's' && symbols[sel][1] == 'p' ? " " : symbols[sel];
+        if (k == sk_Left && sel > 0) sel--;
+        if (k == sk_Right && sel < NSYM - 1) sel++;
+        if (k == sk_Up) sel = sel >= 4 ? sel - 4 : sel;
+        if (k == sk_Down) sel = sel + 4 < NSYM ? sel + 4 : sel;
     }
 }
 
@@ -218,8 +236,8 @@ static int edit_problem(int topic) {
             }
         }
         if (!in_len) row_text(1, topic == ANY ? "type any problem" : topic_hint[topic]);
-        row_text(7, ks.mode == M_2ND ? "[2nd]" : ks.mode == M_LOCK ? "[abc]" : ks.mode == M_ALPHA ? "[a]" : "[123]");
-        row_text(8, "ENTER=solve MATH=symbols");
+        row_text(7, ks.mode == M_2ND ? "[2nd]" : ks.mode == M_LOCK ? "[abc] ALPHA:123" : ks.mode == M_ALPHA ? "[a]" : "[123] ALPHA:abc");
+        row_text(8, "ENTER=solve  Y=:symbols");
         k = wait_key();
         if (k == sk_Enter) {
             if (in_len) return 1;
@@ -235,11 +253,16 @@ static int edit_problem(int topic) {
             if (in_len) input[--in_len] = 0;
             continue;
         }
+        if (k >= 0x31 && k <= 0x35) {     /* the top row (Y= ... GRAPH): symbols in any mode */
+            const char *s = symbol_picker(0);
+            if (s) ins(s);
+            continue;
+        }
         switch (key_text(k, &ks, &t)) {
             case K_TEXT: ins(t); break;
             case K_SYMBOLS:
             case K_SYMBOLS_CMP: {
-                const char *s = symbol_picker();
+                const char *s = symbol_picker(ks.mode == M_2ND ? 10 : 0);
                 if (s) ins(s);
             } break;
         }
@@ -370,6 +393,9 @@ static const char *const menu[4] = {"1 Ask anything", "2 Choose a topic", "3 Abo
 
 static void app(void) {
     int sel = 0, r;
+    title("PicoLLM Silver");
+    row_text(1, "Loading...");
+    lcd_update();
     far_install();
     se_platform_init();
     r = se_find_model();

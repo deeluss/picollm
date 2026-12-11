@@ -13,7 +13,12 @@ start = int(re.search(r'^start\s+= \$([0-9A-F]{4})', m, re.M).group(1), 16)
 
 rom = bytearray(16384)
 boot = bytes([0xF3, 0x31, 0xE0, 0xFF, 0xFD, 0x21, 0xF0, 0x89, 0x3E, APP0, 0xD3, 0x06, 0x3E, 0x81, 0xD3, 0x07,
-              0xC3, start & 255, start >> 8])
+              0xED, 0x56, 0xFB, 0xC3, start & 255, start >> 8])          # im 1, ei: the OS runs apps with interrupts on
+# IM 1 interrupt at $38, like the OS's: complain (port $FE) if bank B is not RAM page 1 or IY is not the flags
+isr = [0xF5, 0xDB, 0x07, 0xFE, 0x81, 0x28, 0x02, 0xD3, 0xFE,               # push af; in a,(7); cp 81h; jr z,+2; out (FEh),a
+       0xFD, 0xE5, 0xF1, 0xFE, 0x89, 0x28, 0x02, 0xD3, 0xFD,               # push iy; pop af; cp 89h (A = high byte of IY); jr z; out (FDh),a
+       0xF1, 0xFB, 0xC9]                                                  # pop af; ei; ret
+rom[0x38:0x38 + len(isr)] = bytes(isr)
 rom[0:len(boot)] = boot
 rom[0x28:0x2B] = bytes([0xC3, 0x00, 0x01])
 h = [0xE3, 0xF5, 0x7E, 0xD3, 0xF1, 0x23, 0x7E, 0xD3, 0xF2, 0x23, 0xF1, 0xE3,
@@ -46,7 +51,7 @@ open(os.path.join(out, 'vars.txt'), 'w').write('\n'.join(table) + '\n')
 
 KEYS = dict(Down=1, Left=2, Right=3, Up=4, Enter=9, Add=10, Sub=11, Mul=12, Div=13, Power=14, Clear=15,
             Chs=17, RParen=21, LParen=29, Comma=37, Store=42, Square=45, Alpha=48, Second=54, Del=56, Math=47,
-            GraphVar=40, DecPnt=25)
+            GraphVar=40, DecPnt=25, Yequ=53, Graph=49)
 DIG = {'0': 33, '1': 34, '2': 26, '3': 18, '4': 35, '5': 27, '6': 19, '7': 36, '8': 28, '9': 20}
 codes = []
 for tok in keys.split():
